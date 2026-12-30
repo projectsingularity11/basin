@@ -6,7 +6,12 @@ import { locateCell, cellPolygons, depthLayer } from '../src/lib/geo/overlay';
 it('maps the first, last and protected cell back onto each projected pilot grid', () => {
   for (const width of widths) {
     const g = pilotTerrain(width);
-    for (const i of [0, 31, 32, 528, 992, 1023]) expect(locateCell(g, cellCenter(g, i))).toBe(i);
+    for (const i of [0, 31, 32, 528, 992, 1023]) {
+      const coordinate = cellCenter(g, i);
+      expect(coordinate).toHaveLength(2);
+      const [lon, lat] = coordinate;
+      expect(locateCell(g, [lon, lat])).toBe(i);
+    }
     expect(locateCell(g, [g.center[0] + 0.1, g.center[1]])).toBeUndefined();
     const rings = cellPolygons(g);
     expect(rings[0][0]).toEqual(rings[0][4]);
