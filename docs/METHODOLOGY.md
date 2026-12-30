@@ -1,47 +1,46 @@
-# Model methodology
+# BASIN local inertia v2
 
-The full reader-facing explanation is `/methodology`; its content is implemented in src/app/methodology/page.tsx. This document summarizes the exact v0.1 algorithm.
+Read alongside the [audit](scientific/baseline-audit.md), [results](validation/verification.md) and [evidence matrix](research/evidence-matrix.md). The public summary is at /methodology. Inputs use scenario schema 1. Reopening an old configuration recomputes it with the current engine. Retain old exports and commit IDs if historical numerical identity matters.
 
-## Domain and units
+## Domain and sources
 
-N × N grid, N from 12–32 through validated JSON (UI presets 16, 24, 32). Default cell width w=10 m, area A=w². SI seconds, meters and m³ internally. Rainfall r and infiltration f are entered in mm/h. Duration is 60–7200 s in whole minutes. Terrain is analytical and deterministically seeded; it has no real CRS or datum. Initial surface and detention volumes are zero.
+The domain is a square of 12–32 cells per side. The lab defaults to a seeded synthetic valley. Each cell has width w in meters and area A = w². V is mobile volume, z is ground, H = z + V/A. Initial surface and detention stores are empty. Cell index increases east then south for geographic grids. Elevation edits apply before flow. No depression filling is used for hydraulic routing.
 
-## Each time step (at most 10 seconds)
+Each step adds rᵢ A Δt / 3,600,000 cubic meters, where rᵢ is rainfall in mm/h times any spatial multiplier. Enter a constant, six equal bins, a pulse with multipliers [0.1,0.5,1,1,0.3,0.1], or a cited series of regularly spaced whole minutes up to 120 minutes. CSV takes precedence. An event with 1% annual exceedance probability can happen in consecutive years. Arbitrary rain rates have no assigned return period.
 
-1. Add r × A × dt / 3,600,000 m³ to every cell. Constant, six-bin pulse and six-bin custom hyetographs are supported. Pulse multipliers: 0.1, 0.5, 1, 1, 0.3, 0.1.
-2. Infiltrate min(available volume, f × A × dt / 3,600,000). Track cumulative infiltration.
-3. For each detention patch in array order, release min(detained, outlet × dt) to the center cell, then capture min(remaining capacity, available patch surface volume). Proportionally remove captured volume from the clipped 5 × 5 patch. Released water can be recaptured: the outlet is a conceptual transfer, not guaranteed net drainage. Overflow remains on the surface. Overlap is order dependent. Detained water does not contribute to hydraulic head.
-4. Freeze surface state. Compute heads H=z+V/A. For every face neighbor pair, propose q*=0.08 m/s × w × abs(head difference) × dt from high head to low head.
-5. For open perimeter cells, propose drainage to one external zero-depth cell at the same bed elevation. Closed boundaries propose none.
-6. Scale each donor’s outgoing transfers by min(1, 0.45 V / total proposed outgoing volume). Accumulate deltas separately; then apply them simultaneously. Track external removals as cumulative boundary outflow.
-7. Track peak outflow rate (step boundary volume/dt), peak total surface volume and maximum cell depth at every solver step. Store output snapshots each minute.
+A constant capacity f∞ or the event-time Horton curve f(t) = f∞ + (f₀ − f∞) exp(−kt) supplies potential infiltration. Integrate over Δt in hours and convert mm to m. The exponential term contributes (f₀ − f∞) exp(−kt) (1 − exp(−kΔt)) / k in mm. Decay continues during dry gaps. This simplification has no recovery, initial saturation measurement or explicit subsurface store. Multiply by the pervious fraction. Apply the larger of this depth and the specified patch capacity times duration. Withdraw at most available water. The two losses are never added.
 
-Permeability patches set local f to max(base, patch). Each detention capacity costs an illustrative $50/m³; a permeability patch costs an illustrative $2,500. No actual market or engineering estimate is claimed. Elevation edits directly modify the selected terrain cell.
+Optional scenario fields include roughness (Manning n, 0.01–0.8), horton (initial ≥ infiltration in mm/h and decay 0.01–100 per hour), maxStepSeconds (0.5–10), and spatial with source and optional arrays roughness, impervious (0–1), rainFactor (0–5). Each array must have exactly N² entries on the same grid. These bounds are input safeguards. No site-specific land cover is inferred. No channels, drains, external inflow, backwater, evaporation or groundwater are supplied.
 
-## Accounting
+## Face equations
 
-Initial + rainfall = surface + detention + infiltration + boundary outflow + residual.
+The reduced equations retain local acceleration, pressure slope and bed friction. They omit momentum advection and transverse coupling of friction. This is a browser implementation inspired by Bates et al. (2010), with its own implicit friction calculation and limiters. See src/engine/hydraulics.ts.
 
-The initial term is zero in v0.1. Each output frame asserts |residual| ≤ max(1e-7 m³, rainfall × 1e-9). Non-finite or significantly negative volumes cause errors. Tiny negative roundoff is clamped at zero. Tests check ordinary and extreme supported ranges. The cap preserves nonnegativity but is not a proof of physical accuracy, grid independence, or universal solver stability.
+For each east and south face, oriented a to b, the effective depth h is max(0, max(Ha,Hb) − max(za,zb)). At h ≤ 10⁻⁷ m, reset unit discharge q to zero. Otherwise use the arithmetic mean of the two roughnesses, with uniform default 0.05 s/m⅓. Set g = 9.81 m/s².
 
-## Comparison and search
+    p = q_previous + g Δt h (Ha − Hb) / w
+    k = g Δt n² / h^(7/3)
+    q + k |q| q = p
+    q = 2p / (1 + sqrt(1 + 4k |p|))
 
-Independent runs share exactly the same engine. Input equality is checked after excluding scenario name and interventions; mismatches trigger a warning. Metrics have matching units. Charts show minute snapshots; full-step peaks can be higher than sampled chart peaks.
+Discharge units are m²/s. Cap magnitude at h sqrt(gh) and count capped wet face updates. Momentum can persist against a reversed slope. A dry donor cannot supply volume. Each open exterior face uses zero water depth at the interior bed elevation, one cell width away, with no return flow. A corner has two such faces. A closed domain omits them.
 
-Search enumerates three centerline cells (25%, 50%, 75% of grid height) × capacities 100/300/600 m³, subject to hypothetical cost and capture-footprint limits. Each candidate has one basin with zero outlet. A no-intervention baseline is included; ties favor lower cost. The cheapest feasible intervention is a simple reference strategy. Optimality is limited to this enumeration. Runs execute in a Web Worker.
+Sum each donor's proposed exports |q| w Δt. If they exceed storage, multiply all outgoing fluxes by the ratio of available to proposed volume. Carry the scaled flux to the next step. Scatter equal and opposite volume deltas before updating storage. An open boundary has no receiving cell, so its export enters the ledger. Volumes below −10⁻¹⁰ m³ or nonfinite values abort the run. Smaller negative roundoff is clipped to zero.
 
-## Physical and visualization limits
+The gravity-wave bound is 0.5 w / sqrt(g d), with d the current maximum depth plus an upper bound on rainfall and all releases into one cell over the maximum step. Repartition the remaining time to the next minute or profile boundary into equal steps respecting this bound and the configured ceiling. Recompute after each step. Abort after 50,000 steps. This condition and the critical-flow cap do not prove stability in all regimes. Rapid fronts, dam-break predictions, supercritical flow and hydraulic jumps require a different, verified formulation.
 
-No shallow-water momentum, sewer networks, buildings, real channels, groundwater, saturation dynamics, evapotranspiration, site geometry or observed rain. Routing coefficient and infiltration are uncalibrated assumptions. Detention capture and footprint are conceptual. Terrain and water meshes interpolate cell values; color clamps above 0.25 m, opacity fades at low depth, and inspector numbers are authoritative. The library illustration is conceptual artwork, not an observed flood extent.
+## Treatments
 
-No empirical experiments are preloaded. User-entered experiment/model outflow ratios are explicitly geometry- and time-unmatched, and do not establish validation. Calibration and independent physical validation are future work.
+After infiltration a detention patch captures up to the available unfilled capacity, removing surface volume proportionately. Previously stored water releases to the center at up to the configured m³/s after capture. Later steps may recapture it. Overlapping facilities process in input order. This is ideal collection within a clipped square of radius 0–4 cells, default 2. The store does not raise surface head. There is no surveyed geometry, outlet rating, inlet limit or explicit overflow structure. Water beyond capacity remains mobile. A permeable patch changes loss capacity. Edits to z can represent a crude raised or lowered cell, including overtopping. Neither patch is an engineered structure.
 
-## v0.2 real terrain
+## Accounting and comparison
 
-The original conceptual hydrology algorithm is preserved. Geographic scenarios additionally use genuine USGS 3DEP Float32 elevation arrays. The selected center is projected from WGS84 longitude/latitude to its local northern-hemisphere WGS84 UTM zone. Side lengths are defined in meters. USGS resamples into the requested square, with north-to-south row order. Missing or invalid values fail the request. All four projected corners are transformed back for the map footprint and encompassing geographic bounds.
+At every minute, rainfall = surface + detained + infiltrated + boundary outflow + residual. Require |residual| ≤ max(10⁻⁷ m³, 10⁻⁹ × rainfall). Step-end peak depths are per-cell maxima, not concurrent inundation. The peak boundary flow is the largest step export divided by its duration. The chart samples step rates once a minute. The first time of the sampled maximum and the area ever reaching 50 mm are descriptive statistics, not hazard criteria. Compare removes both terrain edits and interventions for the original baseline. An input equality check excludes only labels and these two changes.
 
-Actual absolute elevations are retained in the engine. Display normalization subtracts a local minimum and uses 3× vertical exaggeration for geographic terrain; water display uses the corresponding scale. Inspector values and computed volumes remain SI. Ground widths are in projected meters; UTM scale distortion is small but not zero. No elevation datum conversion or survey-level precision is claimed. USGS source resolution varies; requested output cell spacing is not an accuracy claim.
+Explore candidate sites through /study. Priority flooding and eight-neighbor accumulation generate only a screening network. Rank clipped 5×5 footprints by upstream area and baseline stored water. Prefer multiple outlets. A local objective also prioritizes nearby centers with a flow path to the target and excludes footprints overlapping it. Reject oversized patches, any footprint containing a cell with >15% adjacent grade, and centers closer than three cells. These heuristic filters are not construction standards. Run up to 12 locations with half and full affordable storage and optionally unpriced permeability where no budget applies. Compare minimum benefits over the base and scaled storms. Screen out any recommendation with a per-cell peak increase above 10⁻⁶ m or boundary peak increase above 10⁻⁷ m³/s. These are numerical flags, not safety margins. Changes in timing or external downstream effects can still harm another location. Review all sites independently.
 
-Full provenance is exported with scenarios. Source metadata in imported external JSON remains user-supplied and is not independently authenticated. Current terrain, even genuine terrain near Spring, does not reconstruct historical Harvey infrastructure, rainfall, drainage or flooding. Historical library claims remain separate from numerical experiments.
+The separate /optimize exercise compares three fixed centerline sites and 100, 300 and 600 m³ single basins only, minimizing boundary peak. Its $50/m³ and the lab's $2,500 patch are legacy illustrative assumptions with no construction-price basis. Use explicit user costs or leave options unpriced in /study.
 
-For high-relief selections, the renderer reduces the requested 3× vertical exaggeration to fit relief within one quarter of the displayed domain width. The active factor is shown on the legend; elevation values and numerical routing never change. Synthetic demo relief retains its prior display convention.
+## Rendering
+
+The scientific mesh passes through cell centers with the outside half cell extended to the edge. Triangles interpolate H and depth for display. The optional relief texture changes illumination only. Height scaling affects both elevation and depth and can be set to 1×. Shaded water adds a viewing-angle highlight. Neither mode creates waves or feeds geometry to the solver. Inspect cells for stored values. The map displays per-cell polygons over contextual roads and buildings. The ocean scenes are decorative, independent of the computation.

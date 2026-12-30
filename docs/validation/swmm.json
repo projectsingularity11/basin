@@ -1,0 +1,117 @@
+[
+  {
+    "label": "impermeable",
+    "infiltrationMmH": 0,
+    "ratesMmH": [
+      60
+    ],
+    "swmmMm": {
+      "engine": "EPA STORM WATER MANAGEMENT MODEL - VERSION 5.2 (Build 5.2.4)",
+      "rainfall": 60.0,
+      "infiltrated": 0.0,
+      "surface": 60.0,
+      "outflow": 0.0
+    }
+  },
+  {
+    "label": "constant loss",
+    "infiltrationMmH": 5,
+    "ratesMmH": [
+      60
+    ],
+    "swmmMm": {
+      "engine": "EPA STORM WATER MANAGEMENT MODEL - VERSION 5.2 (Build 5.2.4)",
+      "rainfall": 60.0,
+      "infiltrated": 5.0,
+      "surface": 55.0,
+      "outflow": 0.0
+    }
+  },
+  {
+    "label": "delayed rain and recession",
+    "infiltrationMmH": 5,
+    "ratesMmH": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      120,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "swmmMm": {
+      "engine": "EPA STORM WATER MANAGEMENT MODEL - VERSION 5.2 (Build 5.2.4)",
+      "rainfall": 40.0,
+      "infiltrated": 3.333,
+      "surface": 36.667,
+      "outflow": 0.0
+    }
+  },
+  {
+    "label": "supply limited",
+    "infiltrationMmH": 5,
+    "ratesMmH": [
+      2
+    ],
+    "swmmMm": {
+      "engine": "EPA STORM WATER MANAGEMENT MODEL - VERSION 5.2 (Build 5.2.4)",
+      "rainfall": 2.0,
+      "infiltrated": 2.0,
+      "surface": 0.0,
+      "outflow": 0.0
+    }
+  }
+]

@@ -94,6 +94,7 @@ export function drainage(elevations: number[], size: number, cellSize: number) {
 }
 
 export type StudyOptions = {
+  targetCell?: number;
   maxFootprint: number;
   maxCapacity: number;
   unitCost?: number;
@@ -102,8 +103,12 @@ export type StudyOptions = {
   includePermeable?: boolean;
   patchInfiltration?: number;
 };
-export const STUDY_MODEL = 'BASIN surface routing v1 / screening v3';
-export function investigate(input: Scenario, options: StudyOptions) {
+export const STUDY_MODEL = 'BASIN local inertia v2 / screening v4';
+export function investigate(
+  input: Scenario,
+  options: StudyOptions,
+  onProgress?: (completed: number, total: number) => void,
+) {
   const scenario = validateScenario(input);
   const { maxFootprint, maxCapacity, unitCost, budget, stormMultiplier } = options;
   if (
@@ -120,6 +125,12 @@ export function investigate(input: Scenario, options: StudyOptions) {
     (budget !== undefined && (unitCost === undefined || !Number.isFinite(budget) || budget < 0))
   )
     throw Error('Check the footprint, capacity, storm multiplier and optional cost inputs.');
+  const target = options.targetCell;
+  if (
+    target !== undefined &&
+    (!Number.isInteger(target) || target < 0 || target >= scenario.size ** 2)
+  )
+    throw Error('Choose a target cell inside this study.');
   const grid = drainage(terrain(scenario), scenario.size, scenario.cellSize);
   const stronger = {
     ...scenario,
@@ -145,9 +156,13 @@ export function investigate(input: Scenario, options: StudyOptions) {
   if (scenario.profile !== 'custom') stronger.customRain = scenario.customRain;
   if (scenario.profile === 'custom' || scenario.rainSeries) stronger.rain = scenario.rain;
   const baselineInputs = [scenario, stronger].map((s) => ({ ...s, interventions: [] }));
-  const summarize = (run: Run) => {
+  const summarize = (run: Run, reference?: Run) => {
     const final = run.frames.at(-1)!;
     return {
+      targetDepth: target === undefined ? null : run.peakDepths[target],
+      maxDepthIncrease: reference
+        ? Math.max(0, ...run.peakDepths.map((h, i) => h - reference.peakDepths[i]))
+        : 0,
       peakDischarge: run.peakOutflow,
       outflow: final.outflow,
       peakDepth: run.maxDepth,
@@ -158,7 +173,7 @@ export function investigate(input: Scenario, options: StudyOptions) {
     };
   };
   const baselineRuns = baselineInputs.map((input) => simulate(input));
-  const baseline = baselineRuns.map(summarize);
+  const baseline = baselineRuns.map((run) => summarize(run));
   const rejected = { footprint: 0, slope: 0, spacing: 0, budget: 0 };
   const area = scenario.cellSize ** 2;
   const candidatesByScore = grid.receiver.flatMap((receiver, cell) => {
@@ -168,7 +183,8 @@ export function investigate(input: Scenario, options: StudyOptions) {
       rejected.footprint++;
       return [];
     }
-    if (grid.slope[cell] > 0.15) {
+    if (target !== undefined && footprint.includes(target)) return [];
+    if (footprint.some((i) => grid.slope[i] > 0.15)) {
       rejected.slope++;
       return [];
     }
@@ -206,7 +222,22 @@ export function investigate(input: Scenario, options: StudyOptions) {
     leadingOutlets.add(grid.outlets[cell]);
     return true;
   });
-  const ranked = [...new Set([...diversified, ...candidatesByScore])];
+  // Prioritize sites whose mapped drainage path reaches the target, then proximity.
+  function localRank(cell: number) {
+    if (target === undefined) return 0;
+    let downstream = cell;
+    while (downstream >= 0 && downstream !== target) downstream = grid.receiver[downstream];
+    const distance = Math.hypot(
+      (cell % scenario.size) - (target % scenario.size),
+      Math.floor(cell / scenario.size) - Math.floor(target / scenario.size),
+    );
+    return (downstream === target ? scenario.size * 2 : 0) - distance;
+  }
+  const local =
+    target === undefined
+      ? []
+      : [...candidatesByScore].sort((a, b) => localRank(b.cell) - localRank(a.cell)).slice(0, 12);
+  const ranked = [...new Set([...local, ...diversified, ...candidatesByScore])];
   const sites: number[] = [];
   const upstreamArea = new Map(ranked.map((site) => [site.cell, site.upstream]));
   for (const { cell: i } of ranked) {
@@ -239,6 +270,9 @@ export function investigate(input: Scenario, options: StudyOptions) {
       ? [{ kind: 'permeable' as const, capacity: 0 }]
       : []),
   ];
+  const total = sites.length * designs.length;
+  let tested = 0;
+  onProgress?.(tested, total);
   const candidates = sites.flatMap((cell) =>
     designs.flatMap(({ kind, capacity }) => {
       const cost = kind === 'permeable' || unitCost === undefined ? null : capacity * unitCost;
@@ -252,9 +286,11 @@ export function investigate(input: Scenario, options: StudyOptions) {
         infiltration: patchInfiltration,
         cost: cost ?? 0,
       };
-      const runs = baselineInputs.map((s) =>
-        summarize(simulate({ ...s, interventions: [intervention] })),
+      const runs = baselineInputs.map((s, i) =>
+        summarize(simulate({ ...s, interventions: [intervention] }), baselineRuns[i]),
       );
+      tested++;
+      onProgress?.(tested, total);
       const peakReduction = runs.map((r, i) => baseline[i].peakDischarge - r.peakDischarge);
       return [
         {
@@ -264,7 +300,15 @@ export function investigate(input: Scenario, options: StudyOptions) {
           footprint,
           footprintArea: footprint.length * scenario.cellSize ** 2,
           contributingArea: upstreamArea.get(cell)!,
-          slope: grid.slope[cell],
+          slope: Math.max(...footprint.map((i) => grid.slope[i])),
+          riskTransfer: runs.some(
+            (run, i) => run.maxDepthIncrease > 1e-6 || peakReduction[i] < -1e-7,
+          ),
+          worstBenefit: Math.min(
+            ...(target === undefined
+              ? peakReduction
+              : runs.map((run, i) => baseline[i].targetDepth! - run.targetDepth!)),
+          ),
           intervention,
           runs,
           peakReduction,
@@ -278,9 +322,10 @@ export function investigate(input: Scenario, options: StudyOptions) {
       !candidates.some(
         (other) =>
           other.intervention.kind === c.intervention.kind &&
-          other.worstPeakReduction >= c.worstPeakReduction &&
+          Number(other.riskTransfer) <= Number(c.riskTransfer) &&
+          other.worstBenefit >= c.worstBenefit &&
           other.capacity <= c.capacity &&
-          (other.worstPeakReduction > c.worstPeakReduction || other.capacity < c.capacity),
+          (other.worstBenefit > c.worstBenefit || other.capacity < c.capacity),
       ),
   );
   return {
@@ -293,10 +338,10 @@ export function investigate(input: Scenario, options: StudyOptions) {
     candidates,
     recommended:
       [...candidates]
-        .filter((c) => c.worstPeakReduction > 1e-7)
+        .filter((c) => !c.riskTransfer && c.worstBenefit > 1e-7)
         .sort(
           (a, b) =>
-            b.worstPeakReduction - a.worstPeakReduction ||
+            b.worstBenefit - a.worstBenefit ||
             a.footprintArea - b.footprintArea ||
             a.capacity - b.capacity ||
             a.cell - b.cell,
@@ -311,14 +356,14 @@ export function investigate(input: Scenario, options: StudyOptions) {
       discharge: 'm³/s',
       depth: 'm',
       time: 's',
-      solverStep: 10,
+      maxStep: scenario.maxStepSeconds ?? 10,
       outputInterval: 60,
     },
     warnings: [
       'Drainage paths terminate at the study boundary. The largest in-grid catchment is a screening result.',
-      'The solver runs on the full selected square using original elevations. Depression filling only informs site screening.',
+      'The solver runs on the full selected square using the selected elevations including edits. Depression filling only informs site screening.',
       'Peak discharge combines all open edge cells. Neither storm is calibrated and sensitivity runs are not probability intervals.',
-      'The search ranks tested designs by the smaller peak reduction across both storms. Footprints are treatment areas. Land ownership, wetlands, construction, culverts and downstream connectivity are unverified.',
+      'The search ranks the weaker benefit across both storms. A rise in cell peak depth above 0.000001 m or aggregate peak outflow above 0.0000001 m³/s blocks recommendation. These numerical tolerances do not establish safety. Footprints are treatment areas. Land ownership, wetlands, construction, culverts and downstream connectivity are unverified.',
     ],
   };
 }

@@ -9,6 +9,7 @@ export default defineConfig([
     'test-results/**',
     'playwright-report/**',
     'public/maplibre/**',
+    'public/decoders/**',
     'public/reference/scripts/{jquery.min,manifest,vendor,theme}.js',
     'public/reference-assets/{basis,draco}/**',
   ]),

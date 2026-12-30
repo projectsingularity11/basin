@@ -1,6 +1,8 @@
-# BASIN v0.2
+# BASIN
 
-An immersive water experience and geographically grounded, experimental stormwater laboratory.
+Explore how rain moves across terrain and compare conceptual flood mitigation options. This research prototype has no validated local forecast accuracy.
+
+[Report and screenshots](docs/EXECUTION.md) · [Numerical results](docs/validation/verification.md) · [Pilot brief](docs/pilot/barbara-bush-library.md) · [Research](docs/research/evidence-matrix.md)
 
 Production alias: https://basin-sigma.vercel.app/
 Source: https://github.com/projectsingularity11/basin
@@ -18,9 +20,11 @@ No API keys, paid map account, database, or sign-in are required. The geographic
 
 ## Use
 
+For a repeatable local exercise, open `/lab` and choose **Try Barbara Bush Library**. The 480 m square uses 15 m cells averaged from 1 m USGS elevations. Run a storm, inspect a location, then screen sites to reduce peak depth at that cell under two storms. Inspect the alternative and compare against the original terrain. A small change or an unstable ranking cannot justify a location.
+
 Open `/earth`, search a U.S. place, and click to position a 240 / 480 / 960 m region. Choose a 24 / 32-cell grid and load genuine USGS elevation. In `/lab`, set a storm, run, replay, add a hypothetical intervention, and compare independent runs. The source drawer exposes retrieval, resolution, CRS, vertical-reference qualifications, and original request. Synthetic demo mode remains explicit. Saved scenarios and experiment records are local to the browser; export JSON before clearing browser storage.
 
-The homepage uses an animated Three.js ocean, pointer refraction, scroll-linked underwater transition, computed terrain demonstration, and a short sourced historical introduction. It is visual artwork, not an ocean-physics solver. The custom mark and favicon combine a basin boundary and B. Navigation is a keyboard-accessible dialog. The laboratory uses contextual panels instead of permanent dashboard sidebars.
+The reference experience serves the homepage and Expeditions. Secondary ocean scenes use interactive Three.js animation. The scientific terrain uses a separate demand-driven renderer.
 
 ## Routes
 
@@ -43,7 +47,7 @@ npm run test:e2e
 
 ## Scientific limits
 
-Real elevation does not validate a simplified runoff solver. Rainfall, constant infiltration, routing coefficient, capture footprint, intervention capacity and costs are assumptions. No pipes, buildings, channel hydraulics, soil saturation, groundwater, historical Harvey terrain or validated flood forecasts are implemented. No empirical measurements are preloaded. See `/methodology`, `docs/METHODOLOGY.md`, `docs/DATA_SOURCES.md` and `docs/VALIDATION.md`.
+The local-inertia solver assumes initial dryness, uniform or supplied spatial rainfall factors, constant or event-decay infiltration and a simplified exterior boundary. Buildings on the basemap do not affect routing. Pipes, creek levels, groundwater and historical Harvey terrain are absent. Four USGS observation windows supply context only. Read [equations and assumptions](docs/METHODOLOGY.md) before interpreting results.
 
 ## Design, performance and delivery
 

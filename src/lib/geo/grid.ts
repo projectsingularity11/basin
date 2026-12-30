@@ -9,7 +9,8 @@ export function gridBounds(lon: number, lat: number, side: number) {
     lat > 90
   )
     throw Error('Enter latitude from −90 to 90 and longitude from −180 to 180.');
-  if (![240, 480, 960, 1920, 3840].includes(side)) throw Error('Unsupported region width.');
+  if (![160, 240, 480, 960, 1920, 3220, 3840].includes(side))
+    throw Error('Unsupported region width.');
   const zone = Math.min(60, Math.floor((lon + 180) / 6) + 1);
   const polar = lat < -80 || lat > 84;
   const epsg = (lat < 0 ? 32700 : 32600) + (polar ? 61 : zone);

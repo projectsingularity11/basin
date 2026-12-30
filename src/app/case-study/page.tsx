@@ -1,3 +1,4 @@
+import gauge from '../../../docs/validation/cypress-creek.json';
 import { ResearchScene } from '@/components/research-scene';
 import Link from 'next/link';
 import { LibraryStudy } from '@/components/library-study';
@@ -53,6 +54,51 @@ export default function CaseStudy() {
               U.S. Air Force photo credit ↗
             </a>
           </p>
+          <h2>Regional observations</h2>
+          <p>
+            <a href={gauge.metadata}>USGS 08069000 · Cypress Creek near Westfield</a> drains{' '}
+            {gauge.areaMi2} square miles. Each trace shows 12 days of daily mean flow on the same
+            scale. This gauge cannot establish water depth at the library.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <caption>Highest daily mean in each observation window</caption>
+              <thead>
+                <tr>
+                  <th>USGS series</th>
+                  <th>Flow</th>
+                  <th>Day</th>
+                  <th>ft³/s</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gauge.events.map((event) => {
+                  const peak = event.days.reduce((a, b) => (a.meanCfs > b.meanCfs ? a : b));
+                  return (
+                    <tr key={event.name}>
+                      <th>
+                        <a href={event.source}>{event.name}</a>
+                      </th>
+                      <td>
+                        <svg aria-hidden="true" width="120" height="40" viewBox="0 0 120 40">
+                          <polyline
+                            fill="none"
+                            stroke="#a7edda"
+                            strokeWidth="2"
+                            points={event.days
+                              .map((day, i) => i * 10 + ',' + (38 - (36 * day.meanCfs) / 30000))
+                              .join(' ')}
+                          />
+                        </svg>
+                      </td>
+                      <td>{peak.date}</td>
+                      <td>{peak.meanCfs.toLocaleString('en-US')}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           <h2 id="analysis">Screening detention near the library</h2>
           <p>
             The study uses 576 USGS 3DEP elevation samples on a 960 m square around 6817 Cypresswood

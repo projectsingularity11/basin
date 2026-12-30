@@ -5,6 +5,7 @@ export default function Credits() {
   return (
     <main id="main">
       <ResearchScene
+        species="manta"
         title={['Media', 'credits']}
         image="/dive/surface.webp"
         description="Imagery, elevation and sound used in BASIN’s flood studies."

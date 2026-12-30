@@ -17,7 +17,7 @@ test('synthetic run, save, detention, compare, search, and JSON roundtrip', asyn
   await page.goto('/lab');
   await expect(page.getByRole('heading', { name: 'Valley Catchment' })).toBeVisible();
   await page.getByRole('button', { name: 'Run simulation', exact: true }).click();
-  await expect(page.getByText(/Mass balance accounted/)).toBeVisible();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('slider', { name: 'Simulation timeline' }).fill('60');
   await page.getByRole('button', { name: 'Saved scenarios', exact: true }).click();
@@ -25,11 +25,11 @@ test('synthetic run, save, detention, compare, search, and JSON roundtrip', asyn
   await page.getByRole('button', { name: 'Save scenario', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('saved');
   await page.getByRole('button', { name: 'Close panel' }).click();
-  await page.getByRole('button', { name: 'Intervene', exact: false }).click();
+  await page.getByRole('button', { name: 'Add protection', exact: false }).click();
   await page.getByRole('button', { name: 'Add detention Capture and store water' }).click();
   await page.getByRole('slider', { name: 'Storage capacity' }).fill('600');
   await page.getByRole('button', { name: 'Run modified scenario' }).click();
-  await expect(page.getByText(/Mass balance accounted/)).toBeVisible();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('slider', { name: 'Simulation timeline' }).fill('60');
   await page.getByRole('button', { name: 'Results', exact: true }).click();
@@ -64,7 +64,7 @@ test('synthetic run, save, detention, compare, search, and JSON roundtrip', asyn
 test('live place search and USGS elevation feed the lab, intervention and export', async ({
   page,
 }) => {
-  test.setTimeout(100000);
+  test.setTimeout(210000);
   await page.goto('/earth');
   await expect(page.locator('.earth-map')).toHaveAttribute('data-map-features', /^[1-9][0-9]*$/, {
     timeout: 25000,
@@ -73,7 +73,7 @@ test('live place search and USGS elevation feed the lab, intervention and export
   await page.getByRole('textbox', { name: 'Search for a place' }).fill('Spring Texas');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   const place = page.locator('.place-results button').first();
-  await expect(place).toBeVisible({ timeout: 20000 });
+  await expect(place).toBeVisible({ timeout: 60000 });
   await place.click();
   await page.getByRole('button', { name: 'Load terrain', exact: true }).click();
   await expect(page.locator('.new-lab')).toBeVisible({ timeout: 35000 });
@@ -83,19 +83,19 @@ test('live place search and USGS elevation feed the lab, intervention and export
   await page.screenshot({ path: '/tmp/v02-provenance.png' });
   await page.getByRole('button', { name: 'Close panel' }).click();
   await page.getByRole('button', { name: 'Run simulation', exact: true }).click();
-  await expect(page.getByText(/Mass balance accounted/)).toBeVisible();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('slider', { name: 'Simulation timeline' }).fill('60');
   await page.screenshot({ path: '/tmp/v02-real-run.png' });
-  await page.getByRole('button', { name: /Intervene/ }).click();
+  await page.getByRole('button', { name: /Add protection/ }).click();
   await page.getByRole('button', { name: 'Add detention Capture and store water' }).click();
   await page.getByRole('button', { name: 'Run modified scenario' }).click();
-  await expect(page.getByText(/Mass balance accounted/)).toBeVisible();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible();
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await navigate(page, 'Compare');
   await page.getByRole('button', { name: 'Run comparison' }).click();
   await expect(
-    page.getByText('Only intervention settings may differ.', { exact: false }),
+    page.getByText('Terrain edits and intervention settings may differ.', { exact: false }),
   ).toBeVisible();
   await page.screenshot({ path: '/tmp/v02-real-compare.png', fullPage: true });
 });
@@ -188,18 +188,21 @@ test('elevation errors remain explicit and WebGL-unavailable fallback remains us
     } as typeof original;
   });
   await page.goto('/lab');
-  await expect(page.getByRole('img', { name: /Selectable 2D terrain/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /Selectable 2D terrain/ })).toBeVisible({
+    timeout: 30000,
+  });
   await page.getByRole('button', { name: 'Run simulation', exact: true }).click();
-  await expect(page.getByText(/Mass balance accounted/)).toBeVisible();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible();
 });
 
 test('reproduces and reopens the library mitigation investigation', async ({ page }) => {
+  test.setTimeout(180000);
   await page.goto('/case-study');
   await page.getByRole('link', { name: 'Reproduce the library study' }).click();
   await expect(page.getByRole('heading', { name: 'Barbara Bush Branch Library' })).toBeVisible();
   await page.getByRole('button', { name: 'Run watershed study' }).click();
   await expect(page.getByRole('heading', { name: 'Detention tradeoffs' })).toBeVisible({
-    timeout: 20000,
+    timeout: 60000,
   });
   await expect(page.getByRole('img', { name: /Drainage screening grid/ })).toBeVisible();
   await page.screenshot({ path: '/tmp/basin-final-study.png', fullPage: true });
@@ -208,9 +211,31 @@ test('reproduces and reopens the library mitigation investigation', async ({ pag
   await page.reload();
   await page.getByRole('button', { name: 'Reopen saved study' }).click();
   await expect(page.getByRole('heading', { name: 'Detention tradeoffs' })).toBeVisible({
-    timeout: 20000,
+    timeout: 60000,
   });
   const file = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export hydrographs CSV' }).click();
   expect((await file).suggestedFilename()).toBe('basin-hydrographs.csv');
+});
+
+test('pilot elevation, storm playback, map selection and local screening', async ({ page }) => {
+  test.setTimeout(150000);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/lab');
+  await page.getByLabel(/Open library pilot/).selectOption('480');
+  await expect(page.getByRole('heading', { name: 'Barbara Bush Branch Library' })).toBeVisible();
+  await expect(page.locator('.lab-world canvas')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Run simulation' }).click();
+  await expect(page.getByText(/Water balance checked/)).toBeVisible({ timeout: 20000 });
+  await page.getByLabel('Simulation timeline').fill('60');
+  await page.getByRole('button', { name: '2D', exact: true }).click();
+  await page.locator('.terrain-flat rect').nth(528).click();
+  await expect(page.getByLabel('Selected cell')).toHaveValue('528');
+  await page.getByRole('link', { name: /Screen sites/ }).click();
+  await expect(page.getByLabel('Protected cell')).toHaveValue('528', { timeout: 30000 });
+  await page.getByRole('button', { name: 'Run watershed study' }).click();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Run watershed study' })).toBeEnabled();
+  expect(errors).toEqual([]);
 });

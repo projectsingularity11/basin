@@ -9,7 +9,6 @@ Dependency licenses were inspected from installed packages on November 15, 2026.
 | react-dom                 | 19.3.1            | MIT        | [license](public/licenses/react-dom.txt)                |
 | three                     | 0.181.2           | MIT        | [license](public/licenses/three.txt)                    |
 | @react-three/fiber        | 9.8.2             | MIT        | [license](public/licenses/react-three-fiber.txt)        |
-| @react-three/drei         | 10.7.9            | MIT        | [license](public/licenses/react-three-drei.txt)         |
 | lucide-react              | 0.553.0           | ISC        | [license](public/licenses/lucide-react.txt)             |
 | @fontsource/geist         | 5.3.0             | OFL-1.1    | [license](public/licenses/fontsource-geist.txt)         |
 | @fontsource/ibm-plex-mono | 5.3.0             | OFL-1.1    | [license](public/licenses/fontsource-ibm-plex-mono.txt) |
@@ -24,7 +23,7 @@ Geist © Geist Project Authors and IBM Plex Mono © IBM Corp are self-hosted, un
 
 ## References evaluated, not incorporated
 
-React Three Fiber and Drei documentation informed the declarative mesh, OrbitControls, buffer-geometry lifecycle, and renderer setup; no external example source was copied. Three.js underlies rendering. MapLibre (BSD-3-Clause) and deck.gl (MIT) were evaluated but not installed because there is no real geospatial dataset. D3 (ISC) and Observable Plot (ISC) were evaluated; lightweight SVG charts suffice. shadcn/ui (MIT), Radix (MIT), and Motion (MIT) were considered; native form controls, details, CSS transitions, and reduced-motion rules avoid unnecessary dependencies. Motion docs retrieval returned 403. Documentation research is recorded in docs/DESIGN_RESEARCH.md.
+React Three Fiber and Drei documentation informed the declarative mesh, OrbitControls, buffer-geometry lifecycle, and renderer setup; no external example source was copied. Three.js underlies rendering. MapLibre now supplies the geographic view. Terrain navigation uses native Three.js OrbitControls. D3 (ISC) and Observable Plot (ISC) were evaluated; lightweight SVG charts suffice. shadcn/ui (MIT), Radix (MIT), and Motion (MIT) were considered; native form controls, details, CSS transitions, and reduced-motion rules avoid unnecessary dependencies. Motion docs retrieval returned 403. Documentation research is recorded in docs/DESIGN_RESEARCH.md.
 
 ## v0.2 additions
 
@@ -80,3 +79,9 @@ The current surf loop derives from [Luftrum's Kalundborg Fjord recording as dist
 The English homepage, journey picker, About page and three expeditions use the user-authorized original layout, visual runtime, fonts, models, textures and ambient audio. Internal destinations are mapped to BASIN routes so the original client transitions can run locally. The Experiment runner menu link opens BASIN’s existing /lab. Source analytics and consent scripts are omitted. BASIN supplies the text, research links, study imagery and motion panels. Speech sprites are silent at their original durations so the caption and transition timing is preserved. Music, ambient tracks and non-speech sound effects are retained.
 
 The earlier BASIN experience is available at /classic, with accessible expedition pages under /classic/expeditions. Runtime bundle license notices are in public/reference/scripts, and the Rajdhani OFL is in public/reference/fonts.
+
+## Interactive research scenes
+
+New ocean headers reuse the existing authorized GLB and KTX2 assets in public/reference-assets, including the whale, whale shark, manta and mackerel. No new music or imagery is included. The research anglerfish and light field are procedural. The Three.js revision here requires its matching [Draco glTF decoder](https://github.com/google/draco) and [Basis Universal transcoder](https://github.com/BinomialLLC/basis_universal). The unmodified WebAssembly binaries and wrappers in public/decoders come from node_modules/three/examples/jsm/libs/draco/gltf and libs/basis under [Apache 2.0](public/licenses/ocean-decoders.txt). Existing expedition decoders remain separate.
+
+The six library elevation extracts and shaded relief derive from USGS public-domain 3DEP terrain. USGS Water Data for the Nation supplies the four historical discharge windows. See docs/geospatial/library-terrain.md and docs/validation/cypress-creek.json for sources.

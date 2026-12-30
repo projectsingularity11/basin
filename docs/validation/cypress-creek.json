@@ -1,0 +1,286 @@
+{
+  "provider": "USGS Water Data for the Nation",
+  "station": "USGS-08069000",
+  "metadata": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/monitoring-locations/items/USGS-08069000?f=json",
+  "name": "Cypress Ck nr Westfield, TX",
+  "coordinates": [
+    -95.4288270338507,
+    30.0357753184877
+  ],
+  "areaMi2": 285.0,
+  "retrieved": "2026-12-30T02:40:22.470827+00:00",
+  "events": [
+    {
+      "name": "Memorial Day",
+      "start": "2015-05-23",
+      "end": "2015-06-03",
+      "source": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?monitoring_location_id=USGS-08069000&parameter_code=00060&datetime=2015-05-23/2015-06-03&limit=100&f=json",
+      "days": [
+        {
+          "date": "2015-05-23",
+          "meanCfs": 859.0,
+          "maxCfs": 903.0
+        },
+        {
+          "date": "2015-05-24",
+          "meanCfs": 1120.0,
+          "maxCfs": 1430.0
+        },
+        {
+          "date": "2015-05-25",
+          "meanCfs": 1610.0,
+          "maxCfs": 7800.0
+        },
+        {
+          "date": "2015-05-26",
+          "meanCfs": 6830.0,
+          "maxCfs": 8750.0
+        },
+        {
+          "date": "2015-05-27",
+          "meanCfs": 6100.0,
+          "maxCfs": 7650.0
+        },
+        {
+          "date": "2015-05-28",
+          "meanCfs": 4700.0,
+          "maxCfs": 5990.0
+        },
+        {
+          "date": "2015-05-29",
+          "meanCfs": 3710.0,
+          "maxCfs": 4020.0
+        },
+        {
+          "date": "2015-05-30",
+          "meanCfs": 3380.0,
+          "maxCfs": 4480.0
+        },
+        {
+          "date": "2015-05-31",
+          "meanCfs": 2780.0,
+          "maxCfs": 3560.0
+        },
+        {
+          "date": "2015-06-01",
+          "meanCfs": 2310.0,
+          "maxCfs": 2450.0
+        },
+        {
+          "date": "2015-06-02",
+          "meanCfs": 2040.0,
+          "maxCfs": 2180.0
+        },
+        {
+          "date": "2015-06-03",
+          "meanCfs": 1710.0,
+          "maxCfs": 1900.0
+        }
+      ]
+    },
+    {
+      "name": "Tax Day",
+      "start": "2016-04-15",
+      "end": "2016-04-26",
+      "source": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?monitoring_location_id=USGS-08069000&parameter_code=00060&datetime=2016-04-15/2016-04-26&limit=100&f=json",
+      "days": [
+        {
+          "date": "2016-04-15",
+          "meanCfs": 174.0,
+          "maxCfs": 239.0
+        },
+        {
+          "date": "2016-04-16",
+          "meanCfs": 95.0,
+          "maxCfs": 125.0
+        },
+        {
+          "date": "2016-04-17",
+          "meanCfs": 96.0,
+          "maxCfs": 129.0
+        },
+        {
+          "date": "2016-04-18",
+          "meanCfs": 12300.0,
+          "maxCfs": 14500.0
+        },
+        {
+          "date": "2016-04-19",
+          "meanCfs": 13500.0,
+          "maxCfs": 14400.0
+        },
+        {
+          "date": "2016-04-20",
+          "meanCfs": 13500.0,
+          "maxCfs": 14400.0
+        },
+        {
+          "date": "2016-04-21",
+          "meanCfs": 11300.0,
+          "maxCfs": 12200.0
+        },
+        {
+          "date": "2016-04-22",
+          "meanCfs": 7420.0,
+          "maxCfs": 10100.0
+        },
+        {
+          "date": "2016-04-23",
+          "meanCfs": 4210.0,
+          "maxCfs": 5260.0
+        },
+        {
+          "date": "2016-04-24",
+          "meanCfs": 2910.0,
+          "maxCfs": 3390.0
+        },
+        {
+          "date": "2016-04-25",
+          "meanCfs": 2530.0,
+          "maxCfs": 2990.0
+        },
+        {
+          "date": "2016-04-26",
+          "meanCfs": 1680.0,
+          "maxCfs": 2050.0
+        }
+      ]
+    },
+    {
+      "name": "Hurricane Harvey",
+      "start": "2017-08-24",
+      "end": "2017-09-04",
+      "source": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?monitoring_location_id=USGS-08069000&parameter_code=00060&datetime=2017-08-24/2017-09-04&limit=100&f=json",
+      "days": [
+        {
+          "date": "2017-08-24",
+          "meanCfs": 49.2,
+          "maxCfs": 75.2
+        },
+        {
+          "date": "2017-08-25",
+          "meanCfs": 87.9,
+          "maxCfs": 105.0
+        },
+        {
+          "date": "2017-08-26",
+          "meanCfs": 3720.0,
+          "maxCfs": 8030.0
+        },
+        {
+          "date": "2017-08-27",
+          "meanCfs": 17400.0,
+          "maxCfs": 26400.0
+        },
+        {
+          "date": "2017-08-28",
+          "meanCfs": 29700.0,
+          "maxCfs": 31500.0
+        },
+        {
+          "date": "2017-08-29",
+          "meanCfs": 27800.0,
+          "maxCfs": 31300.0
+        },
+        {
+          "date": "2017-08-30",
+          "meanCfs": 16600.0,
+          "maxCfs": 22000.0
+        },
+        {
+          "date": "2017-08-31",
+          "meanCfs": 9960.0,
+          "maxCfs": 12700.0
+        },
+        {
+          "date": "2017-09-01",
+          "meanCfs": 5410.0,
+          "maxCfs": 7290.0
+        },
+        {
+          "date": "2017-09-02",
+          "meanCfs": 3300.0,
+          "maxCfs": 4110.0
+        },
+        {
+          "date": "2017-09-03",
+          "meanCfs": 2190.0,
+          "maxCfs": 2630.0
+        },
+        {
+          "date": "2017-09-04",
+          "meanCfs": 1550.0,
+          "maxCfs": 1820.0
+        }
+      ]
+    },
+    {
+      "name": "Tropical Storm Imelda",
+      "start": "2019-09-15",
+      "end": "2019-09-26",
+      "source": "https://api.waterdata.usgs.gov/ogcapi/v1/collections/daily/items?monitoring_location_id=USGS-08069000&parameter_code=00060&datetime=2019-09-15/2019-09-26&limit=100&f=json",
+      "days": [
+        {
+          "date": "2019-09-15",
+          "meanCfs": 24.4,
+          "maxCfs": 30.8
+        },
+        {
+          "date": "2019-09-16",
+          "meanCfs": 22.8,
+          "maxCfs": 26.5
+        },
+        {
+          "date": "2019-09-17",
+          "meanCfs": 32.7,
+          "maxCfs": 77.3
+        },
+        {
+          "date": "2019-09-18",
+          "meanCfs": 826.0,
+          "maxCfs": 1720.0
+        },
+        {
+          "date": "2019-09-19",
+          "meanCfs": 3760.0,
+          "maxCfs": 8220.0
+        },
+        {
+          "date": "2019-09-20",
+          "meanCfs": 1370.0,
+          "maxCfs": 2710.0
+        },
+        {
+          "date": "2019-09-21",
+          "meanCfs": 465.0,
+          "maxCfs": 886.0
+        },
+        {
+          "date": "2019-09-22",
+          "meanCfs": 854.0,
+          "maxCfs": 3380.0
+        },
+        {
+          "date": "2019-09-23",
+          "meanCfs": 375.0,
+          "maxCfs": 1180.0
+        },
+        {
+          "date": "2019-09-24",
+          "meanCfs": 115.0,
+          "maxCfs": 191.0
+        },
+        {
+          "date": "2019-09-25",
+          "meanCfs": 59.4,
+          "maxCfs": 83.2
+        },
+        {
+          "date": "2019-09-26",
+          "meanCfs": 38.3,
+          "maxCfs": 46.8
+        }
+      ]
+    }
+  ]
+}

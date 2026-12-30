@@ -87,6 +87,7 @@ export default function Experiments() {
   return (
     <main id="main">
       <ResearchScene
+        species="angler"
         title={['Experiment', 'records']}
         image="/research/elevation.webp"
         caption="USGS 3DEP elevation · Spring, Texas"

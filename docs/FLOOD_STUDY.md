@@ -1,5 +1,6 @@
 # BASIN flood mitigation study
 
+This note describes the retained 24 × 24 example. For the newer six-scale library pilot see [terrain](geospatial/library-terrain.md), [solver and site selection](METHODOLOGY.md) and [checks](validation/verification.md). The site search now supports a protected cell and rejects recommendations with modeled risk transfer.
 ## Reproduce the Barbara Bush Branch Library study
 
 Open the Hurricane Harvey case study and select **Reproduce the library study**. Run the study with the displayed defaults. BASIN examines the 960 m square around the map point at 30.0123615° N, 95.5096256° W with 24 × 24 cells, a one-hour 60 mm/h storm and a 75 mm/h sensitivity storm. The runoff solver uses 5 mm/h constant infiltration and open edges. Save the study in the browser, or export the JSON to recompute it later. CSV contains both storm hydrographs. GeoJSON contains the modeled catchment cells and outlet indicator.
@@ -18,13 +19,13 @@ Current limitations include the creek stage, surveyed drainage connections, past
 | OpenFreeMap / OpenStreetMap | Interactive visual basemap | Selection context |
 | User rainfall CSV | Regular `minute,rate_mm_h` intervals with a source citation | Up to 120 minutes. BASIN preserves supplied values and does not independently authenticate citations. |
 
-Tiles and samples can be absent. The service returns an explicit failure in that case. Supported global locations fall within UTM's latitude range and exclude antimeridian-crossing selections. Model cells are at least 30 m with Copernicus. Study widths are at most 3.84 km and output grids at most 32 × 32. Importing a WGS84 GeoJSON polygon fits the enclosing metric square. The polygon does not mask the solver.
+Tiles and samples can be absent. The service returns an explicit failure in that case. The grid uses UTM and polar stereographic projections. Check provider coverage and avoid antimeridian-crossing selections. Model cells are at least 30 m with Copernicus. Study widths are at most 3.84 km and output grids at most 32 × 32. Importing a WGS84 GeoJSON polygon fits the enclosing metric square. The polygon does not mask the solver.
 
 ## Computation and interpretation
 
 The application retains the conservative BASIN gridded surface-routing engine. Runs include modeled inputs, solver version, diagnostics, resolution, time step, units through documented fields, and scientific limits. A priority flood fills depressions for screening, then an eight-neighbor drainage network assigns each cell a receiver, slope proxy, and upstream contributing area. An acyclic flood order breaks ties over flats. The largest in-grid catchment is the screening area, while rainfall and routing use the entire raw-elevation square.
 
-Screening visits cells in descending contributing area. Sites exceeding the treatment area limit or a 15% maximum adjacent grade are rejected. Selected sites are spaced at least three cells apart. The worker evaluates up to four sites and two capacities under two storms, plus two baselines. Pareto alternatives trade storage for the smaller peak-discharge reduction across both storms. Unit cost and budget are optional and user supplied. Unpriced options have no cost estimate. These constraints are screening rules. Ownership, capacity feasibility, wetlands, construction, and downstream connections require external evidence.
+Screening visits cells in descending contributing area. Sites exceeding the treatment area limit or a 15% maximum adjacent grade are rejected. Selected sites are spaced at least three cells apart. The worker evaluates up to twelve sites and two capacities under two storms, plus two baselines. Pareto alternatives trade storage for the smaller peak-discharge reduction across both storms. Unit cost and budget are optional and user supplied. Unpriced options have no cost estimate. These constraints are screening rules. Ownership, capacity feasibility, wetlands, construction, and downstream connections require external evidence.
 
 The browser worker can be canceled. JSON export carries the model inputs, outputs and source manifest. Reopening a saved study reruns its inputs. Browser-local persistence is scoped to that browser and origin. No remote account or paid storage is provisioned.
 

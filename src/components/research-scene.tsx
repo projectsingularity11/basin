@@ -1,3 +1,4 @@
+import { SeaWindow, type Species } from './sea-window';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowDown } from 'lucide-react';
@@ -10,6 +11,7 @@ export function ResearchScene({
   action,
   headingId,
   back,
+  species,
 }: {
   title: [string, string];
   description: string;
@@ -18,16 +20,21 @@ export function ResearchScene({
   action: string;
   headingId?: string;
   back?: string;
+  species?: Species;
 }) {
   return (
     <>
-      <section className="research-scene">
-        <figure className="research-scene-media">
-          <div className="research-scene-art">
-            <Image alt="" src={image} fill unoptimized loading="eager" fetchPriority="high" />
-          </div>
-          {caption && <figcaption>{caption}</figcaption>}
-        </figure>
+      <section className={species ? 'research-scene living-sea' : 'research-scene'}>
+        {species ? (
+          <SeaWindow species={species} />
+        ) : (
+          <figure className="research-scene-media">
+            <div className="research-scene-art">
+              <Image alt="" src={image} fill unoptimized loading="eager" fetchPriority="high" />
+            </div>
+            {caption && <figcaption>{caption}</figcaption>}
+          </figure>
+        )}
         {back && (
           <Link href={back} className="research-scene-back">
             ← All expeditions

@@ -4,43 +4,52 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, GitCompareArrows, Download, Play, Info, Trash2 } from 'lucide-react';
 import { useBasin, download } from '@/components/provider';
-import { simulate, type Run } from '@/engine/model';
+import { DepthComparison } from '@/components/depth-comparison';
+import { useSimulation } from '@/components/use-simulation';
+import { type Run } from '@/engine/model';
 import { Chart } from '@/components/chart';
 export default function Compare() {
   const { scenario, saved, remove } = useBasin(),
     [a, setA] = useState('baseline'),
     [b, setB] = useState('current'),
     [runs, setRuns] = useState<Run[]>([]),
-    [busy, setBusy] = useState(false),
+    { busy, cancel, calculate: execute } = useSimulation(),
     [error, setError] = useState('');
   function calculate() {
-    setBusy(true);
+    setRuns([]);
     setError('');
-    setTimeout(() => {
-      try {
-        const resolve = (id: string) =>
-          id === 'baseline'
-            ? { ...scenario, name: 'Without interventions', interventions: [] }
-            : id === 'current'
-              ? { ...scenario, name: 'Current scenario' }
-              : saved.find((x) => x.id === id)!.scenario;
-        setRuns([simulate(resolve(a)), simulate(resolve(b))]);
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setBusy(false);
-      }
-    }, 20);
+
+    try {
+      const resolve = (id: string) =>
+        id === 'baseline'
+          ? { ...scenario, name: 'Original terrain', edits: [], interventions: [] }
+          : id === 'current'
+            ? { ...scenario, name: 'Current scenario' }
+            : saved.find((x) => x.id === id)!.scenario;
+      execute([resolve(a), resolve(b)], setRuns, setError);
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
   const comparable =
     runs.length === 2 &&
-    JSON.stringify({ ...runs[0].scenario, name: '', interventions: [] }) ===
-      JSON.stringify({ ...runs[1].scenario, name: '', interventions: [] });
+    JSON.stringify({ ...runs[0].scenario, name: '', edits: [], interventions: [] }) ===
+      JSON.stringify({ ...runs[1].scenario, name: '', edits: [], interventions: [] });
   const metrics: [string, (r: Run) => number, string][] = [
     ['Total rainfall input', (r) => r.frames.at(-1)!.rainfall, 'm³'],
     ['Cumulative infiltration', (r) => r.frames.at(-1)!.infiltrated, 'm³'],
     ['Cumulative boundary outflow', (r) => r.frames.at(-1)!.outflow, 'm³'],
     ['Peak total surface storage', (r) => r.peakSurface, 'm³'],
+    [
+      'Area ever ≥ 50 mm',
+      (r) => r.peakDepths.filter((d) => d >= 0.05).length * r.scenario.cellSize ** 2,
+      'm²',
+    ],
+    [
+      'First sampled maximum depth',
+      (r) => r.frames.reduce((a, b) => (b.maxDepth > a.maxDepth ? b : a)).time / 60,
+      'min',
+    ],
     ['Maximum cell depth', (r) => r.maxDepth, 'm'],
     ['Peak boundary outflow', (r) => r.peakOutflow, 'm³/s'],
     ['Final detention storage', (r) => r.frames.at(-1)!.detention, 'm³'],
@@ -50,6 +59,7 @@ export default function Compare() {
   return (
     <main id="main">
       <ResearchScene
+        species="whaleshark"
         title={['Compare', 'scenarios']}
         image="/research/runoff.webp"
         caption="Example model output · Spring, Texas"
@@ -64,11 +74,12 @@ export default function Compare() {
               aria-label="Scenario A"
               value={a}
               onChange={(e) => {
+                cancel();
                 setA(e.target.value);
                 setRuns([]);
               }}
             >
-              <option value="baseline">Current inputs · no interventions</option>
+              <option value="baseline">Original terrain · no interventions</option>
               <option value="current">Current lab scenario</option>
               {saved.map((s) => (
                 <option value={s.id} key={s.id}>
@@ -84,12 +95,13 @@ export default function Compare() {
               aria-label="Scenario B"
               value={b}
               onChange={(e) => {
+                cancel();
                 setB(e.target.value);
                 setRuns([]);
               }}
             >
               <option value="current">Current lab scenario</option>
-              <option value="baseline">Current inputs · no interventions</option>
+              <option value="baseline">Original terrain · no interventions</option>
               {saved.map((s) => (
                 <option value={s.id} key={s.id}>
                   {s.scenario.name}
@@ -97,9 +109,9 @@ export default function Compare() {
               ))}
             </select>
           </label>
-          <button className="button primary" disabled={busy} onClick={calculate}>
+          <button className="button primary" onClick={busy ? cancel : calculate}>
             <Play size={15} />
-            {busy ? 'Calculating…' : 'Run comparison'}
+            {busy ? 'Cancel comparison' : 'Run comparison'}
           </button>
         </div>
         {error && (
@@ -126,7 +138,7 @@ export default function Compare() {
               <Info size={17} />
               <p>
                 {comparable
-                  ? 'Rainfall, terrain, soil, boundaries, and duration are identical. Only intervention settings may differ.'
+                  ? 'Rainfall, source terrain, soil, boundaries, and duration are identical. Terrain edits and intervention settings may differ.'
                   : 'These runs have different model inputs. Differences cannot be attributed solely to interventions.'}{' '}
                 {runs[1].scenario.interventions.length === 0 &&
                   'Scenario B has no interventions; identical inputs produce identical outputs.'}
@@ -142,7 +154,7 @@ export default function Compare() {
               <p>
                 Computed difference over the full run.
                 <br />
-                Simulated estimates on synthetic terrain.
+                Exploratory simulation · no field calibration.
               </p>
               <button
                 className="button ghost compact"
@@ -158,6 +170,7 @@ export default function Compare() {
                 Export results
               </button>
             </div>
+            {comparable && <DepthComparison a={runs[0]} b={runs[1]} />}
             <div className="compare-charts">
               <Chart runs={runs} />
               <Chart runs={runs} metric="rate" title="Boundary outflow rate" unit="m³/s" />

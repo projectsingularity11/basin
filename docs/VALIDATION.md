@@ -1,3 +1,5 @@
+> Earlier release record. See [the current report](EXECUTION.md) and [verification results](validation/verification.md) for the new solver and pilot.
+
 # Verification record
 
 ## Numerical evidence

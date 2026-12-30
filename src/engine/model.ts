@@ -1,3 +1,5 @@
+import { gridBounds } from '../lib/geo/grid';
+import { createRouter, COURANT, G, DRY_FACE } from './hydraulics';
 import { validateRainSeries, type RainSeries } from './rainfall';
 import type { GeographicTerrain } from '../lib/geo/contracts';
 /** BASIN conceptual surface-routing model. SI internally; illustrative, uncalibrated. */
@@ -6,6 +8,7 @@ export type Intervention = {
   id: string;
   kind: 'detention' | 'permeable';
   cell: number;
+  radius?: number;
   capacity: number;
   outlet: number;
   infiltration: number;
@@ -21,6 +24,10 @@ export type Scenario = {
   size: number;
   cellSize: number;
   rain: number;
+  roughness?: number;
+  horton?: { initial: number; decay: number };
+  spatial?: { source: string; roughness?: number[]; impervious?: number[]; rainFactor?: number[] };
+  maxStepSeconds?: number;
   duration: number;
   infiltration: number;
   boundary: 'open' | 'closed';
@@ -47,6 +54,13 @@ export type Run = {
   diagnostics: {
     status: 'completed';
     solverStepSeconds: number;
+    minimumStepSeconds: number;
+    steps: number;
+    limitedFaces: number;
+    wetFaces: number;
+    roughness: number;
+    courant: number;
+    dryFaceMeters: number;
     snapshotSeconds: number;
     cellSizeMeters: number;
     rainfallSource: string;
@@ -55,6 +69,7 @@ export type Run = {
   };
   scenario: Scenario;
   elevations: number[];
+  peakDepths: number[];
   frames: Frame[];
   peakOutflow: number;
   peakSurface: number;
@@ -121,6 +136,9 @@ export function patchCells(s: Scenario, cell: number, radius = 2) {
         cells.push((y + dy) * s.size + x + dx);
   return cells;
 }
+export const MODEL_VERSION = 'BASIN local inertia v2';
+export const DEFAULT_ROUGHNESS = 0.05;
+
 export function simulate(input: Scenario): Run {
   const s = validateScenario(input),
     z = terrain(s),
@@ -128,12 +146,34 @@ export function simulate(input: Scenario): Run {
     area = s.cellSize ** 2;
   const v = new Float64Array(n),
     detained = new Float64Array(s.interventions.length),
-    inf = new Float64Array(n).fill(s.infiltration);
-  const patches = s.interventions.map((it) => patchCells(s, it.cell));
+    patchRate = new Float64Array(n);
+  const roughness = s.roughness ?? DEFAULT_ROUGHNESS;
+  const router = createRouter(
+    s.size,
+    s.cellSize,
+    z,
+    s.spatial?.roughness ?? roughness,
+    s.boundary === 'open',
+  );
+  const peakDepths = Array<number>(n).fill(0);
+  const maxStep = s.maxStepSeconds ?? 10;
+  const rainFactor = s.spatial?.rainFactor,
+    impervious = s.spatial?.impervious;
+  const rainScale = rainFactor ? sum(rainFactor) : n;
+  const maxRainScale = rainFactor ? Math.max(...rainFactor) : 1;
+  const releaseBound = s.interventions.reduce(
+    (total, it) => (it.kind === 'detention' ? total + it.outlet : total),
+    0,
+  );
+  let steps = 0,
+    minimumStepSeconds = maxStep,
+    depthNow = 0,
+    wetHours = 0;
+  const patches = s.interventions.map((it) => patchCells(s, it.cell, it.radius));
   s.interventions.forEach((it, k) => {
     if (it.kind === 'permeable')
       patches[k].forEach((i) => {
-        inf[i] = Math.max(inf[i], it.infiltration);
+        patchRate[i] = Math.max(patchRate[i], it.infiltration);
       });
   });
   let rainfall = 0,
@@ -168,88 +208,94 @@ export function simulate(input: Scenario): Run {
     frames.push(frame);
   }
   snapshot(0, 0);
-  // Fixed <=10-second substeps; outgoing fluxes use frozen pre-transfer heads.
+  // Each bin boundary and snapshot is an exact step endpoint, independent of frame rate.
   for (let t = 0; t < s.duration;) {
-    const dt = Math.min(10, s.duration - t),
-      rain = ((rainAt(s, t) * dt) / 3600000) * area;
-    rainfall += rain * n;
+    const bin = s.duration / 6;
+    const stop = Math.min(60 * (Math.floor(t / 60) + 1), bin * (Math.floor(t / bin) + 1));
+    const rate = rainAt(s, t) / 3600000;
+    const bound = depthNow + maxStep * (rate * maxRainScale + releaseBound / area);
+    const waveStep = bound > 0 ? (COURANT * s.cellSize) / Math.sqrt(G * bound) : Infinity;
+    // Redistribute any remainder instead of ending an interval with an arbitrarily
+    // short step. A short step can sample a different outlet peak than its neighbors.
+    const count = Math.ceil((stop - t) / Math.min(maxStep, waveStep));
+    const end = count <= 1 ? stop : t + (stop - t) / count;
+    const dt = end - t;
+    if (dt <= 0 || ++steps > 50000)
+      throw Error('Adaptive step limit reached. Use a shorter storm or larger cells.');
+    minimumStepSeconds = Math.min(dt, minimumStepSeconds);
+    const rain = rate * dt * area;
+    rainfall += rain * rainScale;
+    let capacity = (s.infiltration * dt) / 3600000;
+    if (s.horton) {
+      const { initial, decay } = s.horton;
+      // Exact integral of an exponential capacity curve. No recovery between bursts.
+      capacity +=
+        ((initial - s.infiltration) *
+          Math.exp(-decay * wetHours) *
+          -Math.expm1((-decay * dt) / 3600)) /
+        (1000 * decay);
+      wetHours += dt / 3600;
+    }
     for (let i = 0; i < n; i++) {
-      v[i] += rain;
-      const f = Math.min(v[i], ((inf[i] * dt) / 3600000) * area);
+      v[i] += rain * (rainFactor?.[i] ?? 1);
+      const f = Math.min(
+        v[i],
+        area * Math.max(capacity * (1 - (impervious?.[i] ?? 0)), (patchRate[i] * dt) / 3600000),
+      );
       v[i] -= f;
       infiltrated += f;
     }
     s.interventions.forEach((it, k) => {
       if (it.kind !== 'detention') return;
       const release = Math.min(detained[k], it.outlet * dt);
-      detained[k] -= release;
-      v[it.cell] += release;
       const available = patches[k].reduce((a, i) => a + v[i], 0),
         capture = Math.min(Math.max(0, it.capacity - detained[k]), available);
-      if (available > 0)
-        patches[k].forEach((i) => {
-          v[i] -= (capture * v[i]) / available;
-        });
-      detained[k] += capture;
-    });
-    const transfers: { from: number; to: number; volume: number }[] = [],
-      outgoing = new Float64Array(n);
-    function edge(a: number, b: number) {
-      const dh = z[a] + v[a] / area - z[b] - v[b] / area;
-      if (dh === 0) return;
-      const from = dh > 0 ? a : b,
-        to = dh > 0 ? b : a;
-      const volume = 0.08 * s.cellSize * Math.abs(dh) * dt;
-      transfers.push({ from, to, volume });
-      outgoing[from] += volume;
-    }
-    for (let i = 0; i < n; i++) {
-      if (i % s.size < s.size - 1) edge(i, i + 1);
-      if (i < n - s.size) edge(i, i + s.size);
-      if (
-        s.boundary === 'open' &&
-        (i % s.size === 0 || i % s.size === s.size - 1 || i < s.size || i >= n - s.size)
-      ) {
-        // Free drainage into an external zero-depth cell at the same bed elevation.
-        const volume = 0.08 * s.cellSize * (v[i] / area) * dt;
-        transfers.push({ from: i, to: -1, volume });
-        outgoing[i] += volume;
+      if (available > 0) {
+        const remaining = 1 - capture / available;
+        for (const i of patches[k]) v[i] *= remaining;
       }
-    }
-    const delta = new Float64Array(n);
-    let stepOut = 0;
-    for (const tr of transfers) {
-      const q =
-        tr.volume *
-        Math.min(1, outgoing[tr.from] > 0 ? (v[tr.from] * 0.45) / outgoing[tr.from] : 0);
-      delta[tr.from] -= q;
-      if (tr.to < 0) stepOut += q;
-      else delta[tr.to] += q;
-    }
+      detained[k] += capture - release;
+      v[it.cell] += release;
+    });
+    const stepOut = router.advance(v, dt);
+    depthNow = 0;
+    let surface = 0;
     for (let i = 0; i < n; i++) {
-      v[i] += delta[i];
-      if (v[i] < -1e-10 || !Number.isFinite(v[i])) throw new Error('Invalid cell volume');
-      if (v[i] < 0) v[i] = 0;
-      maxDepth = Math.max(maxDepth, v[i] / area);
+      const d = v[i] / area;
+      depthNow = Math.max(depthNow, d);
+      peakDepths[i] = Math.max(peakDepths[i], d);
+      surface += v[i];
     }
+    maxDepth = Math.max(maxDepth, depthNow);
     outflow += stepOut;
     peakOutflow = Math.max(peakOutflow, stepOut / dt);
-    peakSurface = Math.max(peakSurface, sum(v));
-    t += dt;
-    if (t % 60 === 0 || t === s.duration) snapshot(t, stepOut / dt);
+    peakSurface = Math.max(peakSurface, surface);
+    t = end;
+    if (t % 60 === 0) snapshot(t, stepOut / dt);
   }
   return {
-    modelVersion: 'BASIN surface routing v1',
+    modelVersion: MODEL_VERSION,
+    peakDepths,
     diagnostics: {
       status: 'completed',
-      solverStepSeconds: 10,
+      solverStepSeconds: maxStep,
+      minimumStepSeconds,
+      steps,
+      roughness,
+      courant: COURANT,
+      dryFaceMeters: DRY_FACE,
+      ...router.stats,
       snapshotSeconds: 60,
       cellSizeMeters: s.cellSize,
       rainfallSource: s.rainSeries?.source ?? 'User-configured or default scenario',
       terrainSource: s.geographic?.provenance.dataset ?? 'Synthetic demonstration',
       limitations: [
-        'Constant infiltration assumptions.',
-        'Open boundaries represent free discharge at the grid edge.',
+        s.horton ? 'Event-time Horton decay, without recovery.' : 'Constant infiltration capacity.',
+        'Local inertia omits advection. Face discharges are limited to subcritical or critical flow.',
+        s.boundary === 'open'
+          ? 'Free discharge at grid edges, without upstream inflow.'
+          : 'No flow through grid edges.',
+        'No pipe network, building barriers or tailwater.',
         'No calibration or uncertainty intervals.',
       ],
     },
@@ -308,7 +354,10 @@ export function validateScenario(value: unknown): Scenario {
     const i = record(v);
     if (typeof i.id !== 'string' || !['detention', 'permeable'].includes(String(i.kind)))
       throw new Error('Invalid intervention.');
+    const radius = numeric(i.radius ?? 2, 0, 4, 'treatment radius');
+    if (!Number.isInteger(radius)) throw Error('Use whole cells for treatment radius.');
     return {
+      ...(i.radius !== undefined ? { radius } : {}),
       id: i.id.slice(0, 100),
       kind: i.kind as Intervention['kind'],
       cell: cell(i.cell),
@@ -361,6 +410,44 @@ export function validateScenario(value: unknown): Scenario {
         limitations: str(p.limitations),
       },
     };
+    const grid = gridBounds(...geographic.center, geographic.cellSize * size);
+    // Early exports stored only the southwest and northeast projected corners.
+    const importedBounds = geographic.bounds;
+    const legacyBounds = [...grid.polygon[0], ...grid.polygon[2]];
+    if (
+      geographic.crs !== 'EPSG:' + grid.epsg ||
+      geographic.projectedBounds.some((x, i) => Math.abs(x - grid.extent[i]) > 0.01) ||
+      [grid.bounds, legacyBounds].every((bounds) =>
+        importedBounds.some((x, i) => Math.abs(x - bounds[i]) > 1e-6),
+      )
+    )
+      throw Error('Terrain coordinates do not match the projected grid.');
+  }
+  const infiltration = numeric(s.infiltration, 0, 200, 'infiltration');
+  let horton: Scenario['horton'], spatial: Scenario['spatial'];
+  if (s.horton !== undefined) {
+    const h = record(s.horton);
+    horton = {
+      initial: numeric(h.initial, infiltration, 200, 'initial capacity'),
+      decay: numeric(h.decay, 0.01, 100, 'decay per hour'),
+    };
+  }
+  if (s.spatial !== undefined) {
+    const fields = record(s.spatial);
+    if (typeof fields.source !== 'string' || !fields.source.trim() || fields.source.length > 500)
+      throw Error('Spatial inputs need a source.');
+    spatial = { source: fields.source.trim() };
+    for (const [field, min, max] of [
+      ['roughness', 0.01, 0.8],
+      ['rainFactor', 0, 5],
+      ['impervious', 0, 1],
+    ] as const) {
+      const values = fields[field];
+      if (values === undefined) continue;
+      if (!Array.isArray(values) || values.length !== size * size)
+        throw Error('Spatial inputs must match the grid.');
+      spatial[field] = values.map((v) => numeric(v, min, max, field));
+    }
   }
   return {
     version: 1,
@@ -373,7 +460,15 @@ export function validateScenario(value: unknown): Scenario {
     cellSize: numeric(s.cellSize, 5, 160, 'cell size'),
     rain: numeric(s.rain, 0, 200, 'rainfall'),
     duration,
-    infiltration: numeric(s.infiltration, 0, 200, 'infiltration'),
+    infiltration,
+    ...(s.roughness !== undefined
+      ? { roughness: numeric(s.roughness, 0.01, 0.8, 'roughness') }
+      : {}),
+    ...(s.maxStepSeconds !== undefined
+      ? { maxStepSeconds: numeric(s.maxStepSeconds, 0.5, 10, 'maximum timestep') }
+      : {}),
+    ...(horton ? { horton } : {}),
+    ...(spatial ? { spatial } : {}),
     boundary: s.boundary as Scenario['boundary'],
     profile: s.profile as Scenario['profile'],
     customRain: s.customRain.map((v) => numeric(v, 0, 200, 'rainfall bin')),
@@ -410,7 +505,7 @@ export type SearchResult = {
 };
 export function optimize(s: Scenario, budget: number, space: number): SearchResult {
   numeric(budget, 0, 1000000, 'budget');
-  numeric(space, 0, 100000, 'footprint');
+  numeric(space, 0, 1000000, 'footprint');
   const base = { ...s, interventions: [] },
     baseline = simulate(base),
     candidates: Run[] = [baseline];
@@ -425,7 +520,7 @@ export function optimize(s: Scenario, budget: number, space: number): SearchResu
     ),
   );
   for (const it of options) {
-    const footprint = patchCells(s, it.cell).length * s.cellSize ** 2;
+    const footprint = patchCells(s, it.cell, it.radius).length * s.cellSize ** 2;
     if (it.cost <= budget && footprint <= space)
       candidates.push(simulate({ ...base, interventions: [it] }));
   }

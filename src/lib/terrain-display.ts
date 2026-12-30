@@ -1,8 +1,7 @@
 import { terrain, type Scenario } from '@/engine/model';
-/** Fit steep real relief without changing any numerical elevations. */
+/** Fit the observed range to at most one quarter of the horizontal span. */
 export function terrainHeightScale(s: Scenario) {
-  if (!s.geographic) return 9;
   const z = terrain(s),
     range = Math.max(...z) - Math.min(...z);
-  return Math.min(3, (s.size * 0.25 * s.cellSize) / Math.max(1, range));
+  return range === 0 ? 1 : Math.min(30, (s.size * 0.25 * s.cellSize) / range);
 }

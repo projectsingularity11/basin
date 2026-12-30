@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { Search, ArrowRight, ArrowUpRight, LocateFixed, LoaderCircle, X } from 'lucide-react';
 import { useBasin } from '@/components/provider';
 import { selectGeoJson } from '@/lib/geo/selection';
+import { pilotTerrain, widths } from '@/lib/geo/pilot';
 import { DEFAULT } from '@/engine/model';
 import type { Place, GeographicTerrain } from '@/lib/geo/contracts';
 const Map = dynamic(() => import('@/components/earth-map'), {
@@ -70,6 +71,12 @@ export default function Earth() {
       if (searchRequest.current === controller) setSearching(false);
     }
   }
+  const library =
+    source === 'auto' &&
+    size === 32 &&
+    widths.includes(side) &&
+    center[0] === -95.5096256 &&
+    center[1] === 30.0123615;
   async function load() {
     request.current?.abort();
     const controller = new AbortController();
@@ -77,6 +84,19 @@ export default function Earth() {
     setLoading(true);
     setError('');
     try {
+      if (library) {
+        const geographic = pilotTerrain(side);
+        setScenario({
+          ...DEFAULT,
+          name: geographic.name,
+          geographic,
+          size: 32,
+          cellSize: geographic.cellSize,
+        });
+        setRun(null);
+        router.push('/lab');
+        return;
+      }
       const res = await fetch(
         '/api/elevation?' +
           new URLSearchParams({
@@ -112,10 +132,11 @@ export default function Earth() {
   return (
     <main id="main" className="earth-page">
       <ResearchScene
+        species="manta"
         title={['Choose', 'terrain']}
         image="/research/elevation.webp"
         caption="USGS 3DEP elevation · Spring, Texas"
-        description="Find a place and load its elevation into the experiment runner."
+        description="Find a place to simulate rain on real terrain."
         action="Open the terrain map"
       />
       <div className="earth-heading">
@@ -128,7 +149,9 @@ export default function Earth() {
             className="earth-case text-button"
             onClick={() => {
               choose([-95.5096256, 30.0123615], 'Barbara Bush Branch Library');
-              setSide(960);
+              setSide(480);
+              setSize(32);
+              setSource('auto');
             }}
           >
             Select the Barbara Bush Branch Library <ArrowUpRight size={13} />
@@ -169,6 +192,7 @@ export default function Earth() {
       <div className="earth-workspace">
         <div className="earth-map-panel">
           <Map center={center} side={side} onSelect={choose} onError={setMapError} />
+          <small className="context-note">Mapped buildings are visual context only.</small>
           {mapError && <p className="map-caption">{mapError}</p>}
         </div>
         <section className="region-card">
@@ -210,10 +234,12 @@ export default function Earth() {
                   setSide(+e.target.value);
                 }}
               >
+                <option value={160}>160 m</option>
                 <option value={240}>240 m</option>
                 <option value={480}>480 m</option>
                 <option value={960}>960 m</option>
                 <option value={1920}>1.92 km</option>
+                <option value={3220}>3.22 km · ~1 mi to edge</option>
                 <option value={3840}>3.84 km</option>
               </select>
             </label>
@@ -275,7 +301,13 @@ export default function Earth() {
             <p>The model uses the enclosing square.</p>
           </details>
           <p className="region-detail">
-            {side / size} m output cells
+            {library && (
+              <>
+                Library pilot · Local copy of USGS 1 m DEM
+                <br />
+              </>
+            )}
+            {Number((side / size).toFixed(3))} m output cells
             <br />
             USGS in the contiguous U.S. where available. Copernicus elsewhere, with cells of at
             least 30 m.

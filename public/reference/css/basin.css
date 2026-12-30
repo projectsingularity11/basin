@@ -245,3 +245,19 @@ body .header__logo text { font-family: 'BASIN UI', system-ui, sans-serif; }
 body.home .js-header {
   background: linear-gradient(180deg, #031725b0, transparent);
 }
+
+/* The entrance shares the expedition title face and a single ink color. */
+#basin-home-title {
+  max-width: none;
+  font-style: normal;
+  font-weight: 500;
+  letter-spacing: -.022em;
+  line-height: .98;
+  color: #edf9f5;
+  text-transform: none;
+  font-size: clamp(40px, min(9.2vw, 16svh), 146px);
+}
+.basin-home-actions .basin-home-secondary {
+  border-color: #d6ede7a0;
+  color: #edf9f5 !important;
+}

@@ -41,7 +41,8 @@ export default function Optimize() {
   return (
     <main id="main">
       <ResearchScene
-        title={['Basin', 'comparison']}
+        species="manta"
+        title={['Compare', 'basins']}
         image="/research/siting.webp"
         caption="Terrain-based screening example · Spring, Texas"
         description="Compare basin sizes at three preset locations using the current lab storm."
@@ -73,11 +74,11 @@ export default function Optimize() {
               <input
                 type="number"
                 min="0"
-                max="100000"
+                max="1000000"
                 step="100"
                 value={space}
                 onChange={(e) => {
-                  setSpace(Math.max(0, Math.min(100000, +e.target.value)));
+                  setSpace(Math.max(0, Math.min(1000000, +e.target.value)));
                   setResult(null);
                 }}
               />

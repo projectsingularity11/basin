@@ -1,0 +1,12 @@
+160 m, cell means 31.761–34.567 m
+  B24 minus A18: bias -0.073 m, MAE 0.094 m, RMS 0.163 m, max abs 1.349 m
+240 m, cell means 31.104–34.583 m
+  B24 minus A18: bias -0.066 m, MAE 0.075 m, RMS 0.115 m, max abs 0.994 m
+480 m, cell means 26.366–34.169 m
+  B24 minus A18: bias -0.060 m, MAE 0.064 m, RMS 0.077 m, max abs 0.815 m
+960 m, cell means 24.879–34.576 m
+  B24 minus A18: bias -0.062 m, MAE 0.086 m, RMS 0.170 m, max abs 2.434 m
+1920 m, cell means 26.358–41.029 m
+  B24 minus A18: bias -0.046 m, MAE 0.070 m, RMS 0.124 m, max abs 1.224 m
+3220 m, cell means 27.311–40.858 m
+  B24 minus A18: bias -0.046 m, MAE 0.066 m, RMS 0.207 m, max abs 3.292 m

@@ -1,3 +1,5 @@
+> Earlier release record. See [the current report](EXECUTION.md) and [verification results](validation/verification.md) for the new solver and pilot.
+
 # Performance v0.2
 
 Target: responsive 60 Hz desktop experience, not a universal achieved-frame-rate claim.

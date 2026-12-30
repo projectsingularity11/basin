@@ -1,7 +1,10 @@
 'use client';
-import { ResearchScene } from '@/components/research-scene';
-import { useState, useEffect, useRef } from 'react';
+import { useSimulation } from '@/components/use-simulation';
+import { cellCenter, pilotTerrain, pilotTexture, widths } from '@/lib/geo/pilot';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { cellPolygons, depthLayer, locateCell } from '@/lib/geo/overlay';
 import {
   Play,
   Pause,
@@ -25,7 +28,7 @@ import { Chart } from '@/components/chart';
 import { terrainHeightScale } from '@/lib/terrain-display';
 import {
   DEFAULT,
-  simulate,
+  DEFAULT_ROUGHNESS,
   terrain,
   validateScenario,
   makeIntervention,
@@ -75,6 +78,7 @@ function Range({
     </label>
   );
 }
+const ContextMap = dynamic(() => import('@/components/earth-map'), { ssr: false });
 export default function Lab() {
   const { scenario: s, setScenario, run, setRun, saved, save, notify } = useBasin(),
     [panel, setPanel] = useState<'storm' | 'intervene' | 'results' | 'saved' | 'source' | null>(
@@ -82,7 +86,11 @@ export default function Lab() {
     ),
     [index, setIndex] = useState(0),
     [playing, setPlaying] = useState(false),
-    [busy, setBusy] = useState(false),
+    [context, setContext] = useState(false),
+    [mapError, setMapError] = useState(''),
+    [natural, setNatural] = useState(false),
+    [contours, setContours] = useState(true),
+    [scientific, setScientific] = useState(true),
     [error, setError] = useState(''),
     [selected, setSelected] = useState(420),
     [selectedIntervention, setSelectedIntervention] = useState<string>(),
@@ -93,6 +101,8 @@ export default function Lab() {
     [advanced, setAdvanced] = useState(false),
     [speed, setSpeed] = useState(1),
     [name, setName] = useState('Baseline');
+  const { calculate, cancel, busy, execution } = useSimulation();
+  const pilot = pilotTexture(s.geographic);
   const input = useRef<HTMLInputElement>(null);
   const drawer = useRef<HTMLElement>(null);
   const panelTrigger = useRef<HTMLElement>(null);
@@ -113,7 +123,31 @@ export default function Lab() {
     active =
       s.interventions.find((i) => i.cell === cell && i.id === selectedIntervention) ??
       s.interventions.find((i) => i.cell === cell);
+  const polygons = useMemo(
+    () => (context && s.geographic ? cellPolygons(s.geographic) : undefined),
+    [context, s.geographic],
+  );
+  const cells = useMemo(
+    () =>
+      polygons
+        ? depthLayer(
+            s,
+            polygons,
+            water ? frame?.depths : undefined,
+            panel === 'intervene' ? cell : undefined,
+          )
+        : undefined,
+    [polygons, s, water, frame, cell, panel],
+  );
+  function inspect(i: number) {
+    setSelected(i);
+    setSelectedIntervention(undefined);
+    setPanel('intervene');
+  }
   function update(p: Partial<Scenario>) {
+    cancel();
+    if (p.infiltration !== undefined && s.horton && s.horton.initial < p.infiltration)
+      p.horton = { ...s.horton, initial: p.infiltration };
     setScenario({
       ...s,
       ...(p.duration !== undefined ||
@@ -146,19 +180,33 @@ export default function Lab() {
       setPlaying(true);
       return;
     }
-    setBusy(true);
     setError('');
-    setTimeout(() => {
-      try {
-        setRun(simulate(s));
+    calculate(
+      [s],
+      ([next]) => {
+        setRun(next);
         setIndex(0);
         setPlaying(true);
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setBusy(false);
-      }
-    }, 25);
+      },
+      setError,
+    );
+  }
+  function openPilot(side: number) {
+    const geographic = pilotTerrain(side);
+    cancel();
+    setRun(null);
+    setPlaying(false);
+    setIndex(0);
+    setSelected(528);
+    setPanel(null);
+    setError('');
+    setScenario({
+      ...DEFAULT,
+      geographic,
+      name: geographic.name,
+      cellSize: geographic.cellSize,
+      size: geographic.size,
+    });
   }
   function add(kind: Intervention['kind']) {
     if (s.interventions.length >= 12) {
@@ -181,6 +229,7 @@ export default function Lab() {
     try {
       if (file.size > 10000000) throw Error('File exceeds 10 MB.');
       const value = JSON.parse(await file.text());
+      cancel();
       setScenario(validateScenario(value.scenario ?? value));
       setRun(null);
       setIndex(0);
@@ -206,33 +255,42 @@ export default function Lab() {
   }
   return (
     <main id="main" className="new-lab">
-      <ResearchScene
-        title={['Experiment', 'runner']}
-        image="/research/runoff.webp"
-        caption="Simulated surface water · Spring, Texas"
-        description="Set a storm, watch water move across the terrain, and test what changes the flow."
-        action="Open experiment controls"
-      />
       <div className="lab-title">
         <div>
-          <h2>{s.name}</h2>
+          <h1>{s.name}</h1>
         </div>
-        <button
-          className="source-chip"
-          aria-expanded={panel === 'source'}
-          onClick={(event) => toggle('source', event.currentTarget)}
-        >
-          {s.geographic
-            ? s.geographic.provenance.provider === 'USGS'
-              ? 'USGS 3DEP'
-              : s.geographic.provenance.provider
-            : 'Synthetic demo'}
-          <span> · </span>
-          {s.size * s.cellSize} × {s.size * s.cellSize} m
-        </button>
+        <div className="site-pick">
+          <select
+            aria-label="Open library pilot with default storm"
+            value={pilot ? s.size * s.cellSize : ''}
+            onChange={(e) => openPilot(+e.target.value)}
+          >
+            <option value="" disabled>
+              Try Barbara Bush Library
+            </option>
+            {widths.map((side) => (
+              <option key={side} value={side}>
+                Library · {side === 3220 ? '~1 mi to edge' : side + ' m square'}
+              </option>
+            ))}
+          </select>
+          <button
+            className="source-chip"
+            aria-expanded={panel === 'source'}
+            onClick={(event) => toggle('source', event.currentTarget)}
+          >
+            {s.geographic
+              ? s.geographic.provenance.provider === 'USGS'
+                ? 'USGS 3DEP'
+                : s.geographic.provenance.provider
+              : 'Synthetic demo'}
+            <span> · </span>
+            {s.size * s.cellSize} × {s.size * s.cellSize} m
+          </button>
+        </div>
       </div>
       <div className="task-rail" aria-label="Model workflow">
-        <Link href="/earth">Choose terrain</Link>
+        <Link href="/earth">Choose place</Link>
         <button
           aria-expanded={panel === 'storm'}
           className={panel === 'storm' ? 'active' : ''}
@@ -245,10 +303,10 @@ export default function Lab() {
           className={panel === 'intervene' ? 'active' : ''}
           onClick={(event) => toggle('intervene', event.currentTarget)}
         >
-          <Droplets size={16} /> Intervene
+          <Droplets size={16} /> Add protection
         </button>
         <Link href="/study">
-          Find relief sites <ArrowUpRight size={12} />
+          Find sites <ArrowUpRight size={12} />
         </Link>
         <Link href="/compare">
           Compare
@@ -259,34 +317,119 @@ export default function Lab() {
         <div className="lab-stage">
           <div className="lab-viewport">
             <div className="lab-world">
-              <Terrain
-                scenario={s}
-                frame={frame}
-                selected={panel === 'intervene' ? cell : undefined}
-                onSelect={(i) => {
-                  setSelected(i);
-                  setSelectedIntervention(undefined);
-                  setPanel('intervene');
-                }}
-                view={view}
-                cameraKey={cameraKey}
-                water={water}
-                wire={wire}
-              />
+              {context && s.geographic ? (
+                <ContextMap
+                  center={s.geographic.center}
+                  side={s.size * s.cellSize}
+                  cells={cells}
+                  onError={setMapError}
+                  onSelect={(point) => {
+                    const i = locateCell(s.geographic!, point);
+                    if (i !== undefined) inspect(i);
+                  }}
+                />
+              ) : (
+                <Terrain
+                  scenario={s}
+                  natural={natural}
+                  contours={contours}
+                  scientific={scientific}
+                  frame={frame}
+                  selected={panel === 'intervene' ? cell : undefined}
+                  onSelect={inspect}
+                  view={view}
+                  cameraKey={cameraKey}
+                  water={water}
+                  wire={wire}
+                />
+              )}
             </div>
+            {context && s.geographic ? (
+              <div className="context-note">
+                {mapError ||
+                  'Context only · Building heights may be estimated. Orange marks treatment cells.'}
+              </div>
+            ) : (
+              <div className="surface-tools">
+                <select
+                  aria-label="Display layer"
+                  value={!water ? 'terrain' : scientific ? 'depth' : 'relief'}
+                  onChange={(e) => {
+                    setWater(e.target.value !== 'terrain');
+                    setScientific(e.target.value === 'depth');
+                  }}
+                >
+                  <option value="depth">Water depth</option>
+                  <option value="relief">Shaded water</option>
+                  <option value="terrain">Terrain only</option>
+                </select>
+                {view !== '2d' && (
+                  <details className="layer-picker">
+                    <summary>Layers</summary>
+                    <div>
+                      <button aria-pressed={contours} onClick={() => setContours(!contours)}>
+                        Contours
+                      </button>
+                      <button aria-pressed={wire} onClick={() => setWire(!wire)}>
+                        Grid
+                      </button>
+                      <button
+                        aria-pressed={natural}
+                        onClick={() => setNatural(!natural)}
+                        title="Toggle true vertical scale"
+                      >
+                        Height {natural ? '1' : Number(terrainHeightScale(s).toFixed(1))}×
+                      </button>
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+            {!(context && s.geographic) && (
+              <div className="map-guidance">
+                <strong>
+                  {s.cellSize} m cells
+                  {view !== '2d' &&
+                    ' · ' + (natural ? '1' : Number(terrainHeightScale(s).toFixed(1))) + '× height'}
+                </strong>
+                <span>{view === '2d' ? 'North up' : 'Drag to rotate'} · Select a spot</span>
+                {pilot && <span>1 m source · Averaged for flow</span>}
+              </div>
+            )}
             <div className="lab-camera">
               <div className="camera-options" role="group" aria-label="Camera view">
                 {(['iso', 'top', '2d'] as const).map((v) => (
                   <button
-                    aria-pressed={view === v}
-                    className={view === v ? 'active' : ''}
+                    aria-pressed={view === v && !(context && s.geographic)}
+                    className={view === v && !(context && s.geographic) ? 'active' : ''}
                     key={v}
-                    onClick={() => setView(v)}
+                    onClick={() => {
+                      setContext(false);
+                      setView(v);
+                    }}
                   >
                     {v === 'iso' ? '3D' : v === 'top' ? 'Top' : '2D'}
                   </button>
                 ))}
-                <button aria-label="Reset camera" onClick={() => setCameraKey((k) => k + 1)}>
+                {s.geographic && (
+                  <button
+                    aria-pressed={context}
+                    className={context ? 'active' : ''}
+                    onClick={() => {
+                      setContext(true);
+                      setWater(true);
+                    }}
+                  >
+                    Map
+                  </button>
+                )}
+                <button
+                  aria-label="Reset camera"
+                  onClick={() => {
+                    setContext(false);
+                    setCameraKey((k) => k + 1);
+                  }}
+                >
                   <RotateCcw size={13} />
                 </button>
               </div>
@@ -299,21 +442,34 @@ export default function Lab() {
                 <Save size={16} />
               </button>
             </div>
-            <div className="lab-legend">
-              <span>Water depth · m</span>
-              <i />
-              <div>
-                <span>0</span>
-                <span>0.125</span>
-                <span>≥ 0.25</span>
+            {(!(context && s.geographic) || frame) && (
+              <div className={context && s.geographic ? 'lab-legend mapped' : 'lab-legend'}>
+                {water && frame ? (
+                  scientific || context || view === '2d' ? (
+                    <>
+                      <span>Depth · m</span>
+                      <i />
+                      <div>
+                        <span>0</span>
+                        <span>0.05</span>
+                        <span>≥ 0.25</span>
+                      </div>
+                    </>
+                  ) : (
+                    <span>Shaded water · select for depth</span>
+                  )
+                ) : (
+                  <>
+                    <span>Elevation · m</span>
+                    <i className="land-ramp" />
+                    <div>
+                      <span>{Math.min(...z).toFixed(1)}</span>
+                      <span>{Math.max(...z).toFixed(1)}</span>
+                    </div>
+                  </>
+                )}
               </div>
-              <small>
-                {s.geographic
-                  ? `Terrain height shown at ${terrainHeightScale(s).toFixed(1)}× scale`
-                  : 'Synthetic elevation'}{' '}
-                · lighter = higher
-              </small>
-            </div>
+            )}
           </div>
           {error && (
             <div className="lab-error" role="alert">
@@ -342,11 +498,10 @@ export default function Lab() {
             <div className="transport">
               <button
                 className="run-button"
-                disabled={busy}
-                onClick={() => (isPlaying ? setPlaying(false) : start())}
+                onClick={() => (busy ? cancel() : isPlaying ? setPlaying(false) : start())}
               >
                 {isPlaying ? <Pause size={16} /> : <Play size={16} fill="currentColor" />}
-                {busy ? 'Computing…' : isPlaying ? 'Pause' : run ? 'Play' : 'Run simulation'}
+                {busy ? 'Cancel run' : isPlaying ? 'Pause' : run ? 'Play' : 'Run simulation'}
               </button>
               <button
                 className="icon-button"
@@ -393,14 +548,15 @@ export default function Lab() {
               </button>
             </div>
             <div className="lab-status">
-              <span className={frame ? 'balanced' : ''}>
+              <span
+                title={frame ? frame.residual.toExponential(2) + ' m³ residual' : undefined}
+                className={frame ? 'balanced' : ''}
+              >
                 <Check size={11} />
-                {frame
-                  ? `Mass balance accounted · ${frame.residual.toExponential(1)} m³ residual`
-                  : 'Ready to simulate'}
+                {frame ? `Water balance checked` : busy ? 'Computing storm…' : 'Ready to simulate'}
               </span>
               <Link href="/methodology">
-                Experimental model · limits <ArrowUpRight size={12} />
+                How it works <ArrowUpRight size={12} />
               </Link>
             </div>
           </div>
@@ -457,7 +613,7 @@ export default function Lab() {
                     change={(v) => update({ duration: v * 60 })}
                   />
                   <label className="field">
-                    Surface infiltration
+                    How fast can water soak in?
                     <select
                       aria-label="Surface infiltration"
                       value={s.infiltration}
@@ -470,7 +626,7 @@ export default function Lab() {
                     </select>
                   </label>
                   <p className="drawer-note">
-                    Storm and infiltration settings are assumptions, not observations.
+                    Try different rainfall and soil settings. These are example storms.
                   </p>
                   <button
                     className="advanced-toggle"
@@ -525,6 +681,61 @@ export default function Lab() {
                         max={100}
                         change={(infiltration) => update({ infiltration })}
                       />
+                      {s.spatial?.roughness ? (
+                        <p className="drawer-note">Spatial roughness · {s.spatial.source}</p>
+                      ) : (
+                        <Range
+                          label="Manning roughness"
+                          value={s.roughness ?? DEFAULT_ROUGHNESS}
+                          min={0.01}
+                          max={0.8}
+                          step={0.005}
+                          unit="s/m⅓"
+                          change={(roughness) => update({ roughness })}
+                        />
+                      )}
+                      <label className="field">
+                        Infiltration model
+                        <select
+                          value={s.horton ? 'horton' : 'constant'}
+                          onChange={(e) =>
+                            update({
+                              horton:
+                                e.target.value === 'horton'
+                                  ? { initial: Math.max(30, s.infiltration), decay: 2 }
+                                  : undefined,
+                            })
+                          }
+                        >
+                          <option value="constant">Constant capacity</option>
+                          <option value="horton">Horton · event decay</option>
+                        </select>
+                      </label>
+                      {s.horton && (
+                        <>
+                          <Range
+                            label="Initial capacity"
+                            value={s.horton.initial}
+                            min={s.infiltration}
+                            max={200}
+                            unit="mm/h"
+                            change={(initial) => update({ horton: { ...s.horton!, initial } })}
+                          />
+                          <Range
+                            label="Decay rate"
+                            value={s.horton.decay}
+                            min={0.01}
+                            max={100}
+                            step={0.01}
+                            unit="h⁻¹"
+                            change={(decay) => update({ horton: { ...s.horton!, decay } })}
+                          />
+                          <p className="drawer-note">
+                            Surface infiltration sets the final capacity. Decay continues through
+                            dry intervals.
+                          </p>
+                        </>
+                      )}
                       <label className="field">
                         Boundary condition
                         <select
@@ -533,8 +744,8 @@ export default function Lab() {
                             update({ boundary: e.target.value as Scenario['boundary'] })
                           }
                         >
-                          <option value="open">Open · perimeter drains freely</option>
-                          <option value="closed">Closed · retain all water</option>
+                          <option value="open">Open · water can leave</option>
+                          <option value="closed">Closed · water stays inside</option>
                         </select>
                       </label>
                       <div className="layer-options">
@@ -603,7 +814,12 @@ export default function Lab() {
                               value={s.size}
                               onChange={(e) => {
                                 setSelected(0);
-                                update({ size: +e.target.value, edits: [], interventions: [] });
+                                update({
+                                  spatial: undefined,
+                                  size: +e.target.value,
+                                  edits: [],
+                                  interventions: [],
+                                });
                               }}
                             >
                               <option value={16}>16 × 16</option>
@@ -632,7 +848,7 @@ export default function Lab() {
               {panel === 'intervene' && (
                 <>
                   <p className="drawer-note">
-                    Click the terrain or select a cell. Added interventions are hypothetical.
+                    Select a spot. A basin stores water. A permeable surface lets more rain soak in.
                   </p>
                   <label className="field">
                     Selected cell
@@ -649,14 +865,35 @@ export default function Lab() {
                       }
                     />
                   </label>
+                  {s.geographic && (
+                    <p className="drawer-note">
+                      Cell center ·{' '}
+                      {cellCenter(s.geographic, cell)
+                        .reverse()
+                        .map((v) => v.toFixed(5))
+                        .join(', ')}
+                    </p>
+                  )}
                   <div className="cell-readout">
                     <span>
                       Elevation<b>{z[cell].toFixed(2)} m</b>
                     </span>
                     <span>
-                      Water depth<b>{(frame?.depths[cell] ?? 0).toFixed(4)} m</b>
+                      Water depth
+                      <b>
+                        {frame ? (frame.depths[cell] * 1000).toFixed(1) + ' mm' : 'Run to inspect'}
+                      </b>
                     </span>
                   </div>
+                  {run && (
+                    <p className="drawer-note">
+                      Peak depth {(1000 * run.peakDepths[cell]).toFixed(1)} mm · Cell mean,
+                      uncalibrated
+                    </p>
+                  )}
+                  <Link className="text-link" href={'/study?target=' + cell}>
+                    Screen sites to protect this cell ↗
+                  </Link>
                   <div className="add-interventions">
                     <button onClick={() => add('detention')}>
                       <Droplets size={20} />
@@ -703,12 +940,20 @@ export default function Lab() {
                   {active && (
                     <div className="active-intervention">
                       <h3>{active.kind === 'detention' ? 'Detention' : 'Permeable patch'}</h3>
+                      <Range
+                        label="Reach from center"
+                        min={0}
+                        max={4}
+                        value={active.radius ?? 2}
+                        unit="cells"
+                        change={(radius) => edit(active.id, { radius })}
+                      />
                       {active.kind === 'detention' ? (
                         <>
                           <Range
                             label="Storage capacity"
                             value={active.capacity}
-                            max={1000}
+                            max={5000}
                             step={50}
                             unit="m³"
                             change={(capacity) =>
@@ -718,7 +963,7 @@ export default function Lab() {
                           <Range
                             label="Controlled outlet"
                             value={active.outlet}
-                            max={0.1}
+                            max={1}
                             step={0.005}
                             unit="m³/s"
                             change={(outlet) => edit(active.id, { outlet })}
@@ -734,8 +979,10 @@ export default function Lab() {
                         />
                       )}
                       <p className="drawer-note">
-                        {patchCells(s, cell).length * s.cellSize ** 2} m² capture footprint · $
-                        {active.cost.toLocaleString()} hypothetical cost
+                        {Number(
+                          (patchCells(s, cell, active.radius).length * s.cellSize ** 2).toFixed(1),
+                        )}{' '}
+                        m² capture footprint · ${active.cost.toLocaleString()} hypothetical cost
                       </p>
                     </div>
                   )}
@@ -807,6 +1054,25 @@ export default function Lab() {
                           </b>
                         </div>
                       </div>
+                      <details className="solver-notes">
+                        <summary>Solver diagnostics</summary>
+                        <p>
+                          {run.modelVersion} · {run.diagnostics.steps} steps · minimum{' '}
+                          {run.diagnostics.minimumStepSeconds.toPrecision(3)} s · ceiling{' '}
+                          {run.diagnostics.solverStepSeconds} s
+                        </p>
+                        <p>
+                          Critical flow cap applied to {run.diagnostics.limitedFaces} of{' '}
+                          {run.diagnostics.wetFaces} wet face updates. Residual{' '}
+                          {frame.residual.toExponential(2)} m³.
+                        </p>
+                        <p>{run.diagnostics.limitations.join(' ')}</p>
+                        {execution && (
+                          <p>
+                            Worker time {Math.round(execution.runtime)} ms · {execution.executedAt}
+                          </p>
+                        )}
+                      </details>
                       <div className="result-charts">
                         <Chart runs={[run]} cursor={index} />
                         <Chart
@@ -883,7 +1149,7 @@ export default function Lab() {
                       onClick={() =>
                         download('basin-scenario.json', {
                           scenario: s,
-                          ...(run ? { results: run } : {}),
+                          ...(run ? { results: run, execution } : {}),
                           classification: s.geographic
                             ? `${s.geographic.provenance.provider} elevation; experimental simulated estimates`
                             : 'Synthetic demonstration data',
@@ -910,6 +1176,7 @@ export default function Lab() {
                       className="saved-item"
                       key={v.id}
                       onClick={() => {
+                        cancel();
                         setScenario(v.scenario);
                         setRun(null);
                         setIndex(0);
@@ -924,6 +1191,7 @@ export default function Lab() {
                   <button
                     className="text-button"
                     onClick={() => {
+                      cancel();
                       setScenario(structuredClone(DEFAULT));
                       setRun(null);
                       setIndex(0);

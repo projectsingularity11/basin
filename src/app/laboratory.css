@@ -1,0 +1,515 @@
+.basin-app {
+  --sea: #071d27;
+  --tide: #a7edda;
+  --salt: #bed6d7;
+  --line: #41636a;
+  --panel: #0b2832;
+}
+.basin-app .floating-header {
+  background: #051821ed;
+  border-bottom: 1px solid #96d6ce24;
+}
+.basin-app .new-lab {
+  background:
+    linear-gradient(180deg, #061a22cf, #04161ff2 70%),
+    url('/ocean-open.webp') center top/cover;
+  padding: calc(var(--header-height) + 22px) clamp(16px, 4vw, 80px) 28px;
+  height: auto;
+  min-height: 100svh;
+}
+.new-lab .lab-title {
+  margin-bottom: 18px;
+  align-items: center;
+  gap: 12px;
+}
+.new-lab .lab-title h1,
+.depth-review h2,
+.study-layout h2 {
+  font: 500 clamp(34px, 3.5vw, 64px)/1.03 var(--basin-display);
+  text-transform: none;
+  letter-spacing: -0.025em;
+  max-width: none;
+  margin: 0;
+}
+.new-lab .workspace-label {
+  font: 11px var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--tide);
+}
+.site-pick,
+.surface-tools,
+.layer-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.site-pick select,
+.new-lab .source-chip,
+.layer-switch button,
+.surface-tools :is(select, button),
+.depth-review input[type='number'] {
+  background: #09232bed;
+  color: #dcf4ee;
+  border: 1px solid #90ccc75e;
+  padding: 10px 12px;
+  font: 500 13px var(--font);
+  border-radius: 2px;
+  min-height: 38px;
+  width: auto;
+  max-width: 100%;
+}
+.new-lab .source-chip {
+  color: var(--tide);
+}
+.basin-app .new-lab .task-rail {
+  max-width: 1770px;
+  display: flex;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  border-bottom: 1px solid #64918f88;
+  margin-bottom: 0;
+  background: transparent;
+  backdrop-filter: none;
+}
+.basin-app .new-lab .task-rail > :is(button, a) {
+  background: none;
+  font-size: 14px;
+  min-height: 44px;
+  padding-inline: 17px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+.basin-app .new-lab .task-rail > :is(.active, a:hover, button:hover) {
+  border-color: var(--tide);
+  background: #71deb210;
+  color: var(--tide);
+}
+.basin-app .new-lab .task-rail > :first-child {
+  padding-left: 4px;
+}
+.lab-workspace,
+.lab-workspace[data-panel] {
+  gap: 0;
+}
+.new-lab .lab-viewport,
+.analysis-surface {
+  background:
+    linear-gradient(180deg, #03253385, #031721ed),
+    url('/ocean-world.webp') 50% 20% / cover;
+  border: 1px solid #72acaf65;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.new-lab .lab-viewport {
+  min-height: clamp(400px, calc(100svh - 406px), 880px);
+  border-top: none;
+}
+.surface-tools {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 2;
+  max-width: calc(100% - 252px);
+}
+.surface-tools :is(select, button) {
+  font-size: 12px;
+  padding: 8px 10px;
+  background: #061b25ed;
+}
+.surface-tools button[aria-pressed='true'],
+.layer-switch button[aria-pressed='true'] {
+  color: var(--tide);
+  border-color: #a8f3db;
+  background: #0f3841;
+}
+.surface-tools button:hover,
+.layer-switch button:hover,
+.site-pick :is(button, select):hover {
+  border-color: #cdece3;
+}
+.new-lab .camera-options,
+.new-lab .camera-save,
+.new-lab .lab-legend {
+  background: #051c25e6;
+  border-color: #9bd6cb6b;
+}
+.new-lab .camera-options button {
+  font: 500 12px var(--font);
+}
+.map-guidance {
+  position: absolute;
+  bottom: 16px;
+  left: 18px;
+  pointer-events: none;
+  display: grid;
+  gap: 4px;
+  font: 12px/1.4 var(--font);
+  color: var(--salt);
+  text-shadow: 0 1px 3px #02101c;
+  background: #031a22c7;
+  padding: 8px;
+}
+.map-guidance strong {
+  font: 12px var(--mono);
+  color: #f0faf6;
+}
+.new-lab .lab-legend {
+  width: 158px;
+  font-size: 12px;
+  padding: 11px 14px;
+}
+.new-lab .lab-legend i {
+  height: 6px;
+  background: linear-gradient(90deg, #b8f8f2, #219ec2, #103279);
+}
+.new-lab .lab-legend i.land-ramp {
+  background: linear-gradient(90deg, #20585a, #629982, #d7cf98);
+}
+.basin-app .new-lab :is(.lab-bottom, .lab-drawer, .lab-drawer.wide) {
+  background: #081f29;
+  border-color: #72acaf65;
+}
+.new-lab .lab-bottom {
+  padding: 14px 20px;
+}
+.new-lab :is(.run-summary, .lab-status, .transport-time) {
+  font-size: 13px;
+}
+.new-lab .lab-status a,
+.new-lab .lab-status span {
+  font-size: 12px;
+}
+.new-lab .lab-drawer .drawer-top {
+  background: var(--sea);
+}
+.new-lab .drawer-content label,
+.new-lab .drawer-note,
+.solver-notes {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.solver-notes {
+  color: var(--salt);
+  margin-block: 20px;
+}
+.solver-notes summary {
+  color: var(--tide);
+  cursor: pointer;
+}
+.basin-app .living-sea h1 span:last-child {
+  color: inherit;
+}
+.basin-app
+  main:has(.study-layout, .compare-controls, .optimize-layout, .earth-heading, .experiment-records)
+  .research-scene {
+  min-height: 0;
+  height: auto;
+  display: block;
+  text-align: left;
+  padding-block: calc(var(--header-height) + 38px) 36px;
+  background: #062532;
+}
+.basin-app
+  main:has(.study-layout, .compare-controls, .optimize-layout, .earth-heading, .experiment-records)
+  .research-scene
+  :is(figure, .research-scene-cue, .research-scene-back),
+.basin-app
+  main:has(.study-layout, .compare-controls, .optimize-layout, .earth-heading, .experiment-records)
+  .research-scene:after {
+  display: none;
+}
+
+.basin-app
+  main:has(.study-layout, .compare-controls, .optimize-layout, .earth-heading, .experiment-records)
+  .research-scene
+  h1 {
+  font-size: clamp(39px, 4.7vw, 80px);
+}
+.basin-app
+  main:has(.study-layout, .compare-controls, .optimize-layout, .earth-heading, .experiment-records)
+  .research-scene
+  h1
+  span {
+  display: inline;
+}
+.basin-app .research-scene-copy p {
+  max-width: 55ch;
+}
+.basin-app #scene-content {
+  margin-bottom: 28px;
+}
+.basin-app .study-layout fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.study-layout h2,
+.depth-review h2 {
+  font-size: clamp(29px, 2.6vw, 44px);
+}
+.study-layout section,
+.study-layout form {
+  min-width: 0;
+}
+.study-layout p,
+.depth-review p {
+  color: #c9dfdf;
+  line-height: 1.6;
+  margin: 14px 0;
+}
+.analysis-surface {
+  height: clamp(350px, 54vh, 670px);
+  margin-block: 16px;
+  display: grid;
+  place-items: center;
+}
+.analysis-surface > svg {
+  max-width: 100%;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.analysis-surface > div {
+  position: absolute !important;
+  inset: 0;
+}
+.depth-review {
+  padding-block: 32px;
+}
+.depth-review .swipe {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.swipe input {
+  width: 100%;
+}
+@media (max-width: 1030px) {
+  .surface-tools {
+    max-width: calc(100% - 28px);
+    top: 62px;
+  }
+  .new-lab .lab-camera {
+    left: 14px;
+    right: auto;
+  }
+}
+@media (max-width: 740px) {
+  .new-lab .lab-title {
+    margin-bottom: 6px;
+  }
+  .basin-app .new-lab {
+    padding-top: calc(var(--header-height) + 14px);
+  }
+  .site-pick {
+    gap: 5px;
+  }
+  .site-pick :is(button, select),
+  .new-lab .source-chip {
+    font-size: 11px;
+    min-height: 34px;
+    padding: 6px;
+  }
+  .basin-app .new-lab .task-rail > :is(button, a) {
+    font-size: 12px;
+    padding: 5px 8px;
+    min-height: 35px;
+  }
+  .new-lab .lab-viewport {
+    min-height: 425px;
+  }
+  .new-lab .lab-world {
+    inset: 89px 0 64px;
+  }
+  .new-lab .terrain-flat {
+    padding: 0;
+  }
+  .surface-tools {
+    gap: 4px;
+    left: 9px;
+    max-width: calc(100% - 16px);
+  }
+  .surface-tools :is(button, select) {
+    padding: 4px 6px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+  .map-guidance {
+    left: 6px;
+    bottom: 7px;
+    max-width: 52%;
+    font-size: 10px;
+  }
+  .map-guidance strong {
+    font-size: 10px;
+  }
+  .new-lab .lab-legend {
+    right: 8px;
+    bottom: 8px;
+    width: 128px;
+    font-size: 10px;
+    padding: 8px;
+  }
+  .new-lab .lab-bottom {
+    padding: 10px;
+  }
+  .new-lab .lab-status {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .new-lab .lab-status :is(a, span) {
+    font-size: 11px;
+  }
+}
+.context-note {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: 45%;
+  padding: 8px 10px;
+  background: #061c25e8;
+  color: #dcefe9;
+  font: 12px/1.4 var(--font);
+  pointer-events: none;
+}
+.new-lab .lab-legend.mapped {
+  bottom: 55px;
+  left: 12px;
+}
+@media (max-width: 740px) {
+  .lab-viewport .context-note {
+    top: 60px;
+    max-width: 90%;
+  }
+  .new-lab .lab-world:has(.earth-map) {
+    inset: 0;
+  }
+}
+.basin-app .research-scene.living-sea {
+  isolation: isolate;
+  display: flex !important;
+  justify-content: flex-start;
+  align-items: center;
+  min-height: clamp(330px, 42svh, 530px) !important;
+  padding: calc(var(--header-height) + 46px) var(--gutter) 52px !important;
+  background: radial-gradient(ellipse at 75% 20%, #104e63, #061f2a 70%) !important;
+}
+.basin-app .living-sea::after {
+  display: none;
+}
+.sea-window,
+.sea-window::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sea-window {
+  z-index: -1;
+}
+.sea-window::after {
+  content: '';
+  background:
+    linear-gradient(90deg, #02141efa, #03182475 38%, transparent 64%),
+    linear-gradient(0deg, #061923 0%, transparent 24%);
+}
+.sea-window canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sea-motion {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 24px;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #c8fbef65;
+  background: #08233199;
+}
+.basin-app .living-sea .research-scene-copy {
+  width: 49%;
+  max-width: 770px;
+  text-align: left;
+}
+.basin-app .living-sea .research-scene-copy h1 {
+  color: #edf8f5;
+  line-height: 1;
+  font-size: clamp(38px, 4.7vw, 78px);
+}
+.basin-app .living-sea .research-scene-copy h1 span {
+  display: inline;
+  font-size: inherit;
+}
+.basin-app .living-sea .research-scene-copy p {
+  margin: 14px 0 0;
+  font: 400 clamp(15px, 1.26vw, 20px)/1.52 var(--font);
+  max-width: 43ch;
+}
+.living-sea .research-scene-cue {
+  display: none;
+}
+.layer-picker {
+  position: relative;
+}
+.layer-picker summary {
+  cursor: pointer;
+  background: #061b25ed;
+  border: 1px solid #90ccc75e;
+  border-radius: 2px;
+  font-size: 12px;
+  padding: 10px;
+}
+.layer-picker > div {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  width: 106px;
+  background: #061b25;
+}
+.new-lab .lab-viewport {
+  min-height: clamp(415px, calc(100svh - 377px), 880px);
+}
+@media (max-width: 740px) {
+  .basin-app .research-scene.living-sea {
+    min-height: 380px !important;
+    align-items: end;
+    padding: calc(var(--header-height) + 158px) var(--gutter) 28px !important;
+  }
+  .basin-app .living-sea .research-scene-copy {
+    width: 100%;
+    padding-right: 40px;
+  }
+  .sea-window::after {
+    background: linear-gradient(0deg, #061923, #06192399 31%, transparent 60%);
+  }
+  .sea-motion {
+    bottom: 22px;
+  }
+  .new-lab .lab-viewport {
+    min-height: 370px;
+  }
+  .new-lab .lab-world {
+    inset: 68px 0 36px;
+  }
+  .new-lab .map-guidance {
+    max-width: 54%;
+    font-size: 10px;
+    padding: 6px;
+  }
+  .new-lab .map-guidance span:last-child:not(:nth-child(2)) {
+    display: none;
+  }
+  .layer-picker summary {
+    padding: 8px;
+  }
+}

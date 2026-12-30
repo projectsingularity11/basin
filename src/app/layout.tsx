@@ -5,6 +5,7 @@ import { SmoothScroll } from '@/components/smooth-scroll';
 import './globals.css';
 import './studio.css';
 import '../../public/research/presentation.css';
+import './laboratory.css';
 export const metadata: Metadata = {
   metadataBase: new URL('https://basin-sigma.vercel.app'),
   title: { default: 'BASIN — Flood mitigation studies', template: '%s · BASIN' },

@@ -17,10 +17,11 @@ export default function Methodology() {
   return (
     <main id="main">
       <ResearchScene
+        species="angler"
         title={['Model', 'methods']}
         image="/research/elevation.webp"
         caption="USGS 3DEP elevation · Spring, Texas"
-        description="Read the equations, assumptions, and validation limits behind BASIN’s results."
+        description="See how rain becomes runoff and what the results can tell you."
         action="Read the methods"
       />
       <section className="article-layout content-width">
@@ -53,9 +54,9 @@ export default function Methodology() {
             <p>
               The engine uses SI units internally: seconds, meters, square meters, and cubic meters.
               The synthetic default has 24 × 24 cells, each 10 × 10 m, covering 57,600 m².
-              Real-region grids use 24 or 32 cells per side over 240, 480, or 960 m square
-              selections. Configurable 16- and 32-cell grids change the domain extent while
-              retaining 10 m cells.
+              Real-region grids use 24 or 32 cells per side over 160 m to 3.84 km square selections.
+              Configurable 16- and 32-cell grids change the domain extent while retaining 10 m
+              cells.
             </p>
             <p>
               Synthetic terrain is a deterministic analytical surface. Valley and slope presets
@@ -70,10 +71,11 @@ export default function Methodology() {
             <h2>Account for every drop.</h2>
             <div className="equation">V₀ + P = S + D + I + Q + ε</div>
             <p>
-              Initial storage V₀ is zero in v0.1. P is cumulative rainfall input, S surface storage,
-              D detention storage, I cumulative infiltration, Q cumulative boundary outflow, and ε
-              the numerical residual. All terms have units m³. Internal transfers cancel because the
-              same volume is subtracted from one cell and added to the other.
+              Initial storage V₀ is zero at the start of every storm. P is cumulative rainfall
+              input, S surface storage, D detention storage, I cumulative infiltration, Q cumulative
+              boundary outflow, and ε the numerical residual. All terms have units m³. Internal
+              transfers cancel because the same volume is subtracted from one cell and added to the
+              other.
             </p>
             <p>
               Each run checks every output frame. A residual above max(10⁻⁷ m³, 10⁻⁹ × P) raises an
@@ -103,39 +105,40 @@ export default function Methodology() {
               illustrative assumptions, not measured soil parameters or Harvey observations.
             </p>
             <p>
-              Infiltration capacity is constant in time. There is no soil-moisture state,
-              groundwater, evapotranspiration, saturation recovery, or subsurface return flow.
-              Infiltrated water leaves the modeled surface system.
+              Choose constant infiltration or an event-time Horton curve f(t) = f∞ + (f₀ − f∞)
+              exp(−kt). BASIN integrates capacity over each step, including dry intervals, and
+              limits loss to available water. Spatial rainfall multipliers and impervious fractions
+              can be supplied by cell in JSON. There is no soil-moisture state, groundwater,
+              evapotranspiration, saturation recovery, or subsurface return flow. Infiltrated water
+              leaves the modeled surface system.
             </p>
           </section>
           <section id="routing">
             <span className="eyebrow">04 / NUMERICAL METHOD</span>
             <h2>Conservative surface routing.</h2>
             <div className="equation">
-              Hᵢ = zᵢ + Vᵢ / A<br />
-              q*ᵢⱼ = k w max(Hᵢ − Hⱼ, 0) Δt
-              <br />
-              qᵢⱼ = q*ᵢⱼ min(1, 0.45 Vᵢ / Σⱼ q*ᵢⱼ)
+              H = z + V / A<br />
+              h = max(0, max(H₁,H₂) − max(z₁,z₂))
+              <br />q + g Δt n² |q| q / h⁷ᐟ³ = q₀ + g Δt h (H₁ − H₂) / w
             </div>
             <p>
-              H is water-surface elevation, z terrain elevation, w cell width, and k an illustrative
-              routing coefficient of 0.08 m/s. Neighbor pairs are evaluated once. Flow follows
-              decreasing head across four face-connected neighbors. All heads and proposed transfers
-              use the same frozen pre-routing state.
+              Local inertia v2 advances the signed unit discharge q across each cell face from its
+              previous value q₀. Water above the higher bed drives exchange. The pressure gradient
+              uses water surface H, cell width w and gravity g = 9.81 m/s². Friction uses Manning’s
+              n, default 0.05 s/m⅓, an uncalibrated assumption. Adjacent n values are averaged.
             </p>
             <p>
-              Each donor’s total outgoing transfer is capped at 45% of its available water.
-              Transfers accumulate in a separate delta buffer, then apply simultaneously. This
-              avoids order-dependent double counting and prevents negative storage. Steps are at
-              most 10 seconds. No incoming water can leave its receiving cell during that same
-              routing step.
+              BASIN solves the friction term implicitly and omits momentum advection. It resets flux
+              on faces at or below 0.0000001 m depth, limits speed to √(gh) and scales outgoing
+              transfers to the donor’s available volume before applying all changes together. Rapid
+              flow, dam breaks and hydraulic jumps are outside the supported regime.
             </p>
             <p>
-              The limiter ensures nonnegativity; it does not establish physical accuracy, spatial
-              convergence, or stability for arbitrary coefficients and resolutions. Supported UI
-              ranges are bounded and tested for finite values. The routing coefficient, grid
-              dependence, and limiter require sensitivity analysis and calibration. Momentum, flow
-              inertia, friction laws, hydraulic jumps, and wetting-front dynamics are not resolved.
+              Time steps respect a gravity-wave Courant factor of 0.5 and a ten-second ceiling. Each
+              interval ends at the next rainfall bin or minute. Diagnostics count capped face
+              updates. The limits protect the calculation but cannot establish field accuracy. See{' '}
+              <a href="https://doi.org/10.1016/j.jhydrol.2010.03.027">Bates et al. (2010)</a> for
+              the reduced equations.
             </p>
             <p>
               Metrics such as peak outflow, peak total surface storage, and maximum cell depth are
@@ -149,13 +152,12 @@ export default function Methodology() {
             <span className="eyebrow">05 / INTERVENTIONS</span>
             <h2>Storage with explicit rules.</h2>
             <p>
-              A detention intervention captures surface water from a clipped 5 × 5-cell patch
-              centered on the selected cell. After rainfall and infiltration, stored detention water
-              first releases at up to the configured outlet rate into the center cell. Then the
-              patch captures up to its remaining capacity, proportionally from available cell
-              volumes. A release can be recaptured during the same step; the outlet therefore does
-              not guarantee net drainage. Overlapping interventions process in array order. These
-              are explicit conceptual simplifications, not a physical basin design.
+              A detention intervention captures surface water from a clipped square patch (default 5
+              × 5 cells) centered on the selected cell. After rainfall and infiltration, the patch
+              captures available surface water proportionally up to its free capacity. Previously
+              stored water then releases to the center cell at up to the specified outlet rate. It
+              may be recaptured in later steps. Overlapping interventions process in array order.
+              These are explicit conceptual simplifications, not a physical basin design.
             </p>
             <p>
               Detained volume has separate accounting and does not affect surface hydraulic head.
@@ -172,8 +174,8 @@ export default function Methodology() {
             </p>
             <h3>Open versus closed boundaries</h3>
             <p>
-              Closed boundaries permit no external transfer. Open boundaries connect each perimeter
-              cell to one external cell at the same bed elevation with zero water depth. The same
+              Closed boundaries permit no external transfer. Open boundaries connect each exterior
+              face to an external cell at the same bed elevation with zero water depth. The same
               routing formula and outgoing limiter apply. The removed volume is accumulated as
               boundary outflow. This is free drainage, not a river stage, sewer inlet, or calibrated
               downstream condition.
@@ -183,9 +185,9 @@ export default function Methodology() {
               Water colors encode computed cell depths from 0 to 0.25 m, clamped above that range.
               The 3D terrain interpolates neighboring elevation samples for legibility while the
               engine uses cell elevations. The water surface interpolates cell depths; opacity fades
-              below 0.035 m to preserve terrain legibility. Use the cell inspector for exact depth.
-              The model includes no building geometry. The 2D alternative shows selectable cells
-              with the same numerical values.
+              below 0.002 m in the depth view to preserve terrain legibility. Use the cell inspector
+              for exact depth. The model includes no building geometry. The 2D alternative shows
+              selectable cells with the same numerical values.
             </p>
           </section>
           <section id="validation">
@@ -225,9 +227,10 @@ export default function Methodology() {
               </div>
             </div>
             <p>
-              No empirical records are preloaded. The experiment interface accepts user measurements
-              and displays an explicitly uncalibrated model comparison. A comparison alone is not
-              validation.
+              The case study includes USGS regional discharge for context. Four closed-plane tests
+              match EPA SWMM 5.2.4 water budgets within report rounding. Those tests do not check
+              routing. The experiment interface accepts user measurements and displays an explicitly
+              uncalibrated model comparison. A comparison alone is not validation.
             </p>
           </section>
           <section id="optimization">
@@ -258,10 +261,12 @@ export default function Methodology() {
               selected, an infiltration treatment.
             </p>
             <p>
-              The strongest candidate is the tested option with the largest minimum reduction in
-              peak outflow across both storms. The study withholds a recommendation when none
-              improves both. Confirm drainage, soil, available land, and downstream impacts before
-              using a candidate for design.
+              Choose aggregate peak outflow or a protected cell’s peak depth. The study ranks the
+              smaller reduction across two storms. It excludes footprints covering a protected cell
+              and withholds a recommendation if any cell peak rises by more than 10⁻⁶ m or aggregate
+              peak flow by more than 10⁻⁷ m³/s. These are numerical tolerances. No downstream
+              channel is modeled. Confirm drainage, soil, available land, and downstream impacts
+              before using a candidate for design.
             </p>
           </section>
           <section id="provenance">
